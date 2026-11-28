@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ProyectoInteligente.Application.Common.Interfaces;
 using ProyectoInteligente.Application.DTOs;
+using ProyectoInteligente.Application.Interfaces;
 using ProyectoInteligente.Domain.Entities;
 using ProyectoInteligente.Domain.Enums;
 
@@ -101,5 +102,28 @@ public class DeviceController(IAppDbContext db, IConfiguration config) : Control
 
         await db.SaveChangesAsync(ct);
         return Ok();
+    }
+
+    [HttpPost("occupancy/image")]
+    [Consumes("multipart/form-data")]
+    public async Task<IActionResult> OccupancyImage(IFormFile image, [FromServices] IPeopleCounterService vision, CancellationToken ct)
+    {
+        if (!KeyOk()) return Unauthorized();
+        if (image == null || image.Length == 0) return BadRequest("Debes enviar una imagen.");
+        if (image.Length > 20 * 1024 * 1024) return BadRequest("La imagen supera los 20 MB.");
+
+        await using var stream = image.OpenReadStream();
+        var resultado = await vision.CountAsync(stream, ct);
+        var personas = resultado.TotalPeople;
+
+        db.OcupacionesSala.Add(new OcupacionSala { Personas = personas });
+
+        var valor = await db.Configuraciones.Where(c => c.Clave == "capacidad_sala").Select(c => c.Valor).FirstOrDefaultAsync(ct);
+        if (int.TryParse(valor, out var capacidad) && personas >= capacidad
+            && !await db.Alertas.AnyAsync(a => a.Tipo == TipoAlerta.SalaLlena && !a.Leida, ct))
+            db.Alertas.Add(new Alerta { Tipo = TipoAlerta.SalaLlena, Mensaje = $"Sala llena: {personas} personas (capacidad {capacidad})" });
+
+        await db.SaveChangesAsync(ct);
+        return Ok(new { personas });
     }
 }
