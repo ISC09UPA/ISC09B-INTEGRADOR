@@ -13,7 +13,13 @@ public class JwtOptions
 public class BlobStorageOptions
 {
     public const string Seccion = "BlobStorage";
+    /// <summary>Cadena con AccountKey (Azurite o pruebas). Si está, tiene prioridad sobre <see cref="ServiceUri"/>.</summary>
     public string ConnectionString { get; set; } = string.Empty;
+    /// <summary>
+    /// Endpoint de la cuenta (https://&lt;cuenta&gt;.blob.core.windows.net). Se autentica con DefaultAzureCredential:
+    /// identidad administrada en App Service, la sesión de `az login` en tu PC. Sin llaves en la configuración.
+    /// </summary>
+    public string ServiceUri { get; set; } = string.Empty;
 }
 
 public class ExpoPushOptions

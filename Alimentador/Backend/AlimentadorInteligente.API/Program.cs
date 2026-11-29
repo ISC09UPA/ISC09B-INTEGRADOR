@@ -1,4 +1,4 @@
-using System.IdentityModel.Tokens.Jwt;
+﻿using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using System.Text.Json.Serialization;
 using AlimentadorInteligente.API.Auth;
@@ -9,9 +9,11 @@ using AlimentadorInteligente.Application;
 using AlimentadorInteligente.Application.Abstractions;
 using AlimentadorInteligente.Infrastructure;
 using AlimentadorInteligente.Infrastructure.Options;
+using AlimentadorInteligente.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
@@ -46,7 +48,9 @@ builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>
 });
 builder.Services.AddExceptionHandler<ManejadorErrores>();
 builder.Services.AddOpenApi();
-builder.Services.AddHealthChecks();
+// /health solo dice si la API responde (la Pi y el App Service lo usan); /health/db además prueba PostgreSQL
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<AppDbContext>("postgres", tags: ["db"]);
 
 // CORS solo para pruebas desde el navegador; la app nativa no lo necesita
 var origenes = builder.Configuration.GetSection("Cors:Origenes").Get<string[]>() ?? [];
@@ -97,7 +101,8 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-if (app.Environment.IsDevelopment())
+// En producción, la documentación se publica solo con OpenApi__Publica=true (no expone datos, solo el contrato)
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("OpenApi:Publica"))
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
@@ -111,7 +116,8 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHub<AlimentadorHub>("/hubs/alimentador");
 // La Raspberry Pi lo consulta cada 15 s para saber si hay internet (sección 8.3)
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = c => !c.Tags.Contains("db") });
+app.MapHealthChecks("/health/db");
 
 app.Run();
 

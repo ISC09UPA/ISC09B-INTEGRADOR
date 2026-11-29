@@ -3,7 +3,7 @@
 
 [backend]
 # URL base del backend, sin "/" al final
-url = "https://alimentador-api.azurewebsites.net"
+url = "https://api-alimentador-up230580.azurewebsites.net"
 # Valores que devuelve POST /api/gateways (la clave solo se muestra una vez)
 device_id = "pi-casa"
 device_key = "PEGA-AQUI-LA-CLAVE"

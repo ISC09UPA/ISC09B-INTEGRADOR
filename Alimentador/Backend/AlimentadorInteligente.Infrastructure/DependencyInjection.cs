@@ -6,6 +6,7 @@ using AlimentadorInteligente.Infrastructure.Options;
 using AlimentadorInteligente.Infrastructure.Persistence;
 using AlimentadorInteligente.Infrastructure.Security;
 using AlimentadorInteligente.Infrastructure.Storage;
+using Azure.Identity;
 using Azure.Storage.Blobs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -29,10 +30,13 @@ public static class DependencyInjection
         services.AddSingleton<ITokenService, TokenService>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
 
-        // Sin esta configuración solo fallan las fotos y OTA, no el resto de los endpoints de la Pi
-        var blob = config.GetSection(BlobStorageOptions.Seccion)[nameof(BlobStorageOptions.ConnectionString)];
-        services.AddSingleton(_ => new BlobServiceClient(
-            string.IsNullOrWhiteSpace(blob) ? "UseDevelopmentStorage=true" : blob));
+        // Sin esta configuración solo fallan las fotos y OTA, no el resto de los endpoints de la Pi.
+        // Prioridad: cadena con llave (Azurite) → endpoint con identidad administrada (Azure) → Azurite local.
+        var blob = config.GetSection(BlobStorageOptions.Seccion).Get<BlobStorageOptions>() ?? new BlobStorageOptions();
+        services.AddSingleton(_ =>
+            !string.IsNullOrWhiteSpace(blob.ConnectionString) ? new BlobServiceClient(blob.ConnectionString)
+            : !string.IsNullOrWhiteSpace(blob.ServiceUri) ? new BlobServiceClient(new Uri(blob.ServiceUri), new DefaultAzureCredential())
+            : new BlobServiceClient("UseDevelopmentStorage=true"));
         services.AddSingleton<IAlmacenamientoArchivos, BlobStorageService>();
 
         services.AddHttpClient<IPushService, ExpoPushService>();

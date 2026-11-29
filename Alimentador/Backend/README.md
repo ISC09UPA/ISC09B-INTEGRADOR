@@ -35,7 +35,9 @@ dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Database=al
 dotnet user-secrets set "BlobStorage:ConnectionString" "<cadena de conexión con AccountKey>"
 ```
 
-En Azure App Service se configuran como variables de entorno (`Jwt__Key`, `ConnectionStrings__Postgres`, `BlobStorage__ConnectionString`).
+En Azure App Service se configuran como variables de entorno (`Jwt__Key`, `ConnectionStrings__Postgres`, `Cors__Origenes__0`). Para el Blob, en Azure se usa `BlobStorage__ServiceUri=https://<cuenta>.blob.core.windows.net` con la identidad administrada del App Service (rol *Storage Blob Data Contributor*), sin llaves; las SAS se firman con una llave de delegación de usuario. `BlobStorage__ConnectionString` tiene prioridad si está definida (Azurite). Los scripts de despliegue están en `Embebidos/Azure` (`configurar-api.ps1`, `deploy.ps1`).
+
+`GET /health` solo indica que la API responde (lo usan la Pi y el health check del App Service); `GET /health/db` además prueba la conexión a PostgreSQL. Con `OpenApi__Publica=true` también se publica Scalar en producción.
 
 El primer administrador se define con la lista de correos `Admin:CorreosIniciales` (ver [Administración](#administración)).
 
