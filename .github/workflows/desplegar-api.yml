@@ -1,0 +1,49 @@
+name: Desplegar API a Azure App Service
+
+on:
+  push:
+    branches: ["Q/A_CasaFrontend"]
+    paths:
+      - "Casa/Backend/**"
+      - ".github/workflows/desplegar-api.yml"
+  workflow_dispatch:
+
+env:
+  PROYECTO: Casa/Backend/CasaDomotica.API/CasaDomotica.API.csproj
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Compilar y publicar
+        run: dotnet publish ${{ env.PROYECTO }} -c Release -o ${{ github.workspace }}/publicado
+
+      - name: Guardar el resultado
+        uses: actions/upload-artifact@v4
+        with:
+          name: api
+          path: ${{ github.workspace }}/publicado
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Bajar el resultado
+        uses: actions/download-artifact@v4
+        with:
+          name: api
+          path: publicado
+
+      - name: Desplegar a Azure
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: casalink-api
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: publicado
