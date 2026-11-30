@@ -11,6 +11,7 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "com.isc09upa.spencer",
       "adaptiveIcon": {
         "backgroundColor": "#E8DEF8",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
