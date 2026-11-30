@@ -106,7 +106,7 @@ public class DeviceController(IAppDbContext db, IConfiguration config) : Control
 
     [HttpPost("occupancy/image")]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> OccupancyImage(IFormFile image, [FromServices] IPeopleCounterService vision, CancellationToken ct)
+    public async Task<IActionResult> OccupancyImage(IFormFile image, [FromServices] IPeopleCounterService vision, [FromServices] IBlobStorageService blobs, CancellationToken ct)
     {
         if (!KeyOk()) return Unauthorized();
         if (image == null || image.Length == 0) return BadRequest("Debes enviar una imagen.");
@@ -116,7 +116,10 @@ public class DeviceController(IAppDbContext db, IConfiguration config) : Control
         var resultado = await vision.CountAsync(stream, ct);
         var personas = resultado.TotalPeople;
 
-        db.OcupacionesSala.Add(new OcupacionSala { Personas = personas });
+        await using var copia = image.OpenReadStream();
+        var blobName = await blobs.UploadAsync(copia, image.ContentType, "sala", ct);
+
+        db.OcupacionesSala.Add(new OcupacionSala { Personas = personas, FotoUrl = blobName });
 
         var valor = await db.Configuraciones.Where(c => c.Clave == "capacidad_sala").Select(c => c.Valor).FirstOrDefaultAsync(ct);
         if (int.TryParse(valor, out var capacidad) && personas >= capacidad

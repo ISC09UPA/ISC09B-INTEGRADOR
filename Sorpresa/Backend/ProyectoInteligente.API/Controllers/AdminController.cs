@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ProyectoInteligente.Application.Common.Interfaces;
+using ProyectoInteligente.Application.Interfaces;
 using ProyectoInteligente.Domain.Enums;
 
 namespace ProyectoInteligente.API.Controllers;
@@ -9,18 +10,21 @@ namespace ProyectoInteligente.API.Controllers;
 [ApiController]
 [Route("api/v1/admin")]
 [Authorize(Roles = "admin")]
-public class AdminController(IAppDbContext db) : ControllerBase
+public class AdminController(IAppDbContext db, IBlobStorageService blobs) : ControllerBase
 {
     [HttpGet("room")]
     public async Task<IActionResult> Room(CancellationToken ct)
     {
-        var personas = await db.OcupacionesSala.OrderByDescending(o => o.Id).Select(o => (int?)o.Personas).FirstOrDefaultAsync(ct);
+        var ultima = await db.OcupacionesSala.AsNoTracking().OrderByDescending(o => o.Id)
+            .Select(o => new { o.Personas, o.FotoUrl, o.CreadoEn }).FirstOrDefaultAsync(ct);
         var valor = await db.Configuraciones.Where(c => c.Clave == "capacidad_sala").Select(c => c.Valor).FirstOrDefaultAsync(ct);
         int.TryParse(valor, out var capacidad);
 
         return Ok(new
         {
-            personas = personas ?? 0,
+            personas = ultima?.Personas ?? 0,
+            fotoUrl = blobs.GetReadUrl(ultima?.FotoUrl, TimeSpan.FromMinutes(10)),
+            actualizadoEn = ultima?.CreadoEn,
             capacidad,
             enEspera = await db.Turnos.CountAsync(t => t.Estado == EstadoTurno.EnEspera, ct),
             enConsulta = await db.Turnos.CountAsync(t => t.Estado == EstadoTurno.Llamado || t.Estado == EstadoTurno.EnConsulta, ct),

@@ -14,6 +14,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 var visionOptions = builder.Configuration.GetSection("AzureVision").Get<AzureVisionOptions>() ?? new AzureVisionOptions();
 var openAiOptions = builder.Configuration.GetSection("AzureOpenAI").Get<AzureOpenAIOptions>() ?? new AzureOpenAIOptions();
+var blobOptions = builder.Configuration.GetSection("AzureBlob").Get<AzureBlobOptions>() ?? new AzureBlobOptions();
+var emailOptions = builder.Configuration.GetSection("AzureEmail").Get<AzureEmailOptions>() ?? new AzureEmailOptions();
 
 builder.Services.AddControllers().AddJsonOptions(o =>
 {
@@ -50,6 +52,12 @@ builder.Services.AddSingleton(openAiOptions);
 builder.Services.AddSingleton<IPeopleCounterService, AzureVisionPeopleCounterService>();
 builder.Services.AddSingleton<IAzureOpenAIService, AzureOpenAIService>();
 builder.Services.AddSingleton<IIntegracionService, IntegracionService>();
+
+builder.Services.AddSingleton(blobOptions);
+builder.Services.AddSingleton(emailOptions);
+builder.Services.AddSingleton<IBlobStorageService, AzureBlobStorageService>();
+builder.Services.AddSingleton<IEmailService, AzureEmailService>();
+builder.Services.AddSingleton<IEmailTokenService, EmailTokenService>();
 
 builder.Services.AddCors(o => o.AddPolicy("AllowAll", p => p.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader()));
 
