@@ -83,6 +83,36 @@ public class ServiciosTests
     }
 
     [Fact]
+    public async Task Un_estado_con_hora_futura_no_bloquea_los_siguientes()
+    {
+        using var e = new Escenario();
+        var dispositivo = e.Dispositivo();
+        var ahora = DateTimeOffset.UtcNow;
+        EstadoFeederDto Estado(bool online, DateTimeOffset en) =>
+            new(e.Alimentador.Codigo, online, null, null, null, null, "1.0.0", null, en.ToUnixTimeSeconds());
+
+        // La Pi mandó el LWT con su reloj adelantado hora y media
+        await dispositivo.HeartbeatAsync(e.Gateway.Id, new HeartbeatRequest(null, [Estado(false, ahora.AddSeconds(5265))]));
+        await dispositivo.HeartbeatAsync(e.Gateway.Id, new HeartbeatRequest(null, [Estado(true, ahora.AddSeconds(30))]));
+
+        Assert.True((await e.Db.Alimentadores.SingleAsync()).EnLinea);
+    }
+
+    [Fact]
+    public async Task Un_estado_futuro_ya_guardado_se_repara()
+    {
+        using var e = new Escenario();
+        e.Alimentador.UltimoEstado = DateTimeOffset.UtcNow.AddHours(2);
+        e.Alimentador.EnLinea = false;
+        await e.Db.SaveChangesAsync();
+
+        await e.Dispositivo().HeartbeatAsync(e.Gateway.Id, new HeartbeatRequest(null,
+            [new(e.Alimentador.Codigo, true, null, null, null, null, "1.0.0", null, DateTimeOffset.UtcNow.ToUnixTimeSeconds())]));
+
+        Assert.True((await e.Db.Alimentadores.SingleAsync()).EnLinea);
+    }
+
+    [Fact]
     public async Task Alerta_si_de_verdad_no_ha_comido()
     {
         using var e = new Escenario();

@@ -14,24 +14,35 @@ class Reloj:
     """Hora Unix en segundos.
 
     La Raspberry Pi no tiene RTC: si arranca sin internet su hora puede estar atrasada.
-    Con el serverTime del heartbeat se corrige el desfase para gateway/time y validaciones.
+    Con el serverTime del heartbeat se ancla la hora del backend a un reloj monotónico.
+
+    No se guarda un desfase sobre la hora del sistema: cuando NTP corrige la Pi, la hora del
+    sistema salta y "sistema + desfase" quedaría adelantada (o atrasada) hasta el siguiente
+    heartbeat. En ese hueco se publicaban gateway/time y estados con hora futura, y el backend
+    descartaba después los estados reales por ser "más viejos".
     """
 
     UMBRAL_DESFASE = 5
 
-    def __init__(self, base=time.time):
+    def __init__(self, base=time.time, monotonico=time.monotonic):
         self._base = base
-        self.desfase = 0
+        self._monotonico = monotonico
+        self._ancla: float | None = None   # hora del backend menos el reloj monotónico
+        self.desfase = 0                   # solo informativo: backend - sistema en el último ajuste
         self.confiable = False
 
     def ahora(self) -> int:
-        return int(self._base() + self.desfase)
+        if self._ancla is None:
+            return int(self._base())
+        return int(self._monotonico() + self._ancla)
 
     def ajustar(self, server_time: int) -> None:
+        self._ancla = server_time - self._monotonico()
         diferencia = int(server_time - self._base())
         nuevo = diferencia if abs(diferencia) > self.UMBRAL_DESFASE else 0
         if nuevo != self.desfase:
-            log.warning("Reloj de la Pi desfasado %+d s respecto al backend; se corrige", nuevo)
+            log.warning("Reloj del sistema de la Pi desfasado %+d s respecto al backend; "
+                        "se usa la hora del backend", nuevo)
         self.desfase = nuevo
         self.confiable = True
 

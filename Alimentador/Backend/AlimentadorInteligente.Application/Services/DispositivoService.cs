@@ -1,4 +1,4 @@
-using AlimentadorInteligente.Application.Abstractions;
+﻿using AlimentadorInteligente.Application.Abstractions;
 using AlimentadorInteligente.Application.DTOs;
 using AlimentadorInteligente.Application.Exceptions;
 using AlimentadorInteligente.Application.Interfaces;
@@ -17,6 +17,9 @@ public class DispositivoService(
     IAlmacenamientoArchivos archivos,
     ILogger<DispositivoService> logger) : IDispositivoService
 {
+    /// <summary>Margen para relojes un poco adelantados antes de tratar una hora como futura.</summary>
+    private static readonly TimeSpan ToleranciaRelojFuturo = TimeSpan.FromMinutes(5);
+
     public async Task<ConfiguracionDispositivoDto?> ObtenerConfiguracionAsync(int gatewayId, int version, CancellationToken ct = default)
     {
         var alimentadores = await db.Alimentadores.AsNoTracking()
@@ -64,6 +67,11 @@ public class DispositivoService(
         {
             if (!porCodigo.TryGetValue(estado.FeederId, out var a)) continue;
             var reportadoEn = DateTimeOffset.FromUnixTimeSeconds(estado.ReportedAt);
+            // Una hora futura (reloj de la Pi o del ESP32 mal) haría descartar todos los estados
+            // reales siguientes por "viejos" hasta alcanzarla: se toma la hora del servidor.
+            if (reportadoEn > ahora + ToleranciaRelojFuturo) reportadoEn = ahora;
+            // Repara un estado guardado con hora futura antes de esta corrección
+            if (a.UltimoEstado > ahora + ToleranciaRelojFuturo) a.UltimoEstado = null;
             if (a.UltimoEstado is not null && reportadoEn <= a.UltimoEstado) continue;
 
             a.EnLinea = estado.Online;

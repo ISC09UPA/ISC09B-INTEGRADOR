@@ -218,3 +218,14 @@ async def test_respuesta_no_json_es_falla_temporal(backend_cfg, store, broker, r
     assert not e.value.definitivo
     assert store.tamano_cola() == 1
     await cliente.aclose()
+
+
+def test_reloj_no_se_adelanta_cuando_ntp_corrige_la_pi():
+    from alimentador_gateway.util import Reloj
+    sistema, mono = [AHORA - 5265], [100.0]   # la Pi arrancó atrasada 5265 s
+    r = Reloj(base=lambda: sistema[0], monotonico=lambda: mono[0])
+    r.ajustar(AHORA)
+    assert r.ahora() == AHORA
+    sistema[0] += 5265 + 10                   # NTP corrige la hora del sistema...
+    mono[0] += 10                             # ...mientras pasan 10 s reales
+    assert r.ahora() == AHORA + 10            # antes daba AHORA + 5275 (hora futura)

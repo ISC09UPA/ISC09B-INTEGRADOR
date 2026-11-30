@@ -22,7 +22,7 @@ DEVICE_KEY = "clave-secreta"
 
 class RelojFijo(Reloj):
     def __init__(self, t: int = AHORA):
-        super().__init__(base=lambda: self.t)
+        super().__init__(base=lambda: self.t, monotonico=lambda: self.t)
         self.t = t
 
     def avanzar(self, segundos: int) -> None:
