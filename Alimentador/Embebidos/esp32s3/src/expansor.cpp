@@ -67,6 +67,8 @@ void escribir(uint8_t bit, bool nivel) {
 }
 
 bool leer(uint8_t bit, bool& nivel) {
+  // Sin el MCP23017 cada lectura falla y el core imprime un error de I2C (el botón se lee cada 25 ms)
+  if (!listo) return false;
   uint8_t valor = 0;
   if (bit > 7 || !leerRegistro(REG_GPIOA, valor)) return false;
   nivel = (valor >> bit) & 1u;

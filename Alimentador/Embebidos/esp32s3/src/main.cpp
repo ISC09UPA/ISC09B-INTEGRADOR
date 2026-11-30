@@ -142,6 +142,14 @@ void setup() {
 }
 
 void loop() {
+  // Diagnóstico: si una vuelta tarda mucho, MQTT no manda su keepalive y la Pi lo desconecta
+  static uint32_t inicioVueltaMs = 0;
+  uint32_t ahoraMs = millis();
+  if (inicioVueltaMs != 0 && ahoraMs - inicioVueltaMs > 2000) {
+    log_w("El loop tardo %lu ms (MQTT se desconecta si pasa de ~45 s)", (unsigned long)(ahoraMs - inicioVueltaMs));
+  }
+  inicioVueltaMs = ahoraMs;
+
   red::atender();
   mqtt::atender();
   ota::atender();

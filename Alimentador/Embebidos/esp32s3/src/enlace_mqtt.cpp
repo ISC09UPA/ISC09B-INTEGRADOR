@@ -107,8 +107,14 @@ void iniciar(AlRecibir alRecibir, AlConectar alConectar) {
     if (n > 0) log_i("%u mensajes pendientes recuperados de LittleFS", (unsigned)n);
   }
 
-  cliente.setServer(GATEWAY_HOST, GATEWAY_MQTT_PORT)
-      .setCredentials(MQTT_USER, MQTT_PASS)
+  // Con una IP (lo normal: la de la Pi en la LAN) se conecta directo, sin pasar por DNS
+  IPAddress ipGateway;
+  if (ipGateway.fromString(GATEWAY_HOST)) {
+    cliente.setServer(ipGateway, GATEWAY_MQTT_PORT);
+  } else {
+    cliente.setServer(GATEWAY_HOST, GATEWAY_MQTT_PORT);
+  }
+  cliente.setCredentials(MQTT_USER, MQTT_PASS)
       .setClientId(kClientId.c_str())
       .setKeepAlive(MQTT_KEEPALIVE_S)
       .setCleanSession(true)

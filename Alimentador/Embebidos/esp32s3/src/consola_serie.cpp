@@ -1,6 +1,8 @@
 #include "consola_serie.h"
 
 #include <Arduino.h>
+#include <WiFi.h>
+#include <Wire.h>
 
 #include "basculas.h"
 #include "calibracion.h"
@@ -67,15 +69,39 @@ void ayuda() {
       "  REINICIAR");
 }
 
+bool respondeI2c(uint8_t direccion) {
+  Wire.beginTransmission(direccion);
+  return Wire.endTransmission() == 0;
+}
+
+void estadoI2c() {
+  struct Dispositivo { const char* nombre; uint8_t direccion; };
+  static const Dispositivo dispositivos[] = {
+      {"MCP23017", MCP23017_DIRECCION},          {"DS3231", DS3231_DIRECCION},
+      {"ToF presencia", TOF_DIRECCION_PRESENCIA}, {"ToF nivel 1", TOF_DIRECCION_NIVEL1},
+      {"ToF nivel 2", TOF_DIRECCION_NIVEL2},
+  };
+  Serial.printf("I2C (SDA %d, SCL %d):", PIN_I2C_SDA, PIN_I2C_SCL);
+  for (const Dispositivo& d : dispositivos) {
+    Serial.printf(" %s 0x%02X %s,", d.nombre, d.direccion, respondeI2c(d.direccion) ? "ok" : "NO");
+  }
+  // Un VL53L0X que se quedó en la dirección de fábrica no pudo moverse a la suya
+  if (respondeI2c(TOF_DIRECCION_FABRICA)) Serial.print(" ToF sin configurar en 0x29,");
+  Serial.println();
+}
+
 void estado() {
   const calibracion::Valores& cal = calibracion::actual();
   const logica::ConfigAlimentador& cfg = configuracion::actual();
   Serial.printf("Alimentador %s, firmware %s%s, modelo %s\n", FEEDER_ID, FIRMWARE_VERSION,
                 ota::enPrueba() ? " (en prueba)" : "",
                 vision::modeloCargado() ? vision::versionModelo().c_str() : "(sin modelo)");
-  Serial.printf("WiFi %s, MQTT %s, %u mensajes en cola, hora %s\n",
-                red::conectada() ? "ok" : "no", mqtt::conectado() ? "ok" : "no",
+  // RSSI: arriba de -67 dBm bien; -67 a -75 aceptable; abajo de -75 se corta seguido
+  Serial.printf("WiFi %s (%d dBm), MQTT %s, %u mensajes en cola, hora %s\n",
+                red::conectada() ? "ok" : "no", red::conectada() ? WiFi.RSSI() : 0,
+                mqtt::conectado() ? "ok" : "no",
                 (unsigned)mqtt::pendientes(), reloj::valido() ? "ok" : "sin sincronizar");
+  estadoI2c();
   Serial.printf("Config v%d: %u mascotas, %u horarios\n", cfg.version,
                 (unsigned)cfg.mascotas.size(), (unsigned)cfg.horarios.size());
   for (int i = 1; i <= 2; i++) {
@@ -190,8 +216,8 @@ void ejecutar(const char* texto) {
 void atender() {
   while (Serial.available() > 0) {
     char c = static_cast<char>(Serial.read());
-    if (c == '\r') continue;
-    if (c == '\n') {
+    // Fin de línea: \n, \r o \r\n según la terminal (la línea vacía del \r\n se ignora)
+    if (c == '\r' || c == '\n') {
       linea[largo] = '\0';
       if (demasiadoLarga) {
         Serial.println("ERROR: comando demasiado largo");

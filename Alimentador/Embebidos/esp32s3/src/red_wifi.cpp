@@ -35,7 +35,8 @@ void atender() {
   bool ahora = WiFi.status() == WL_CONNECTED;
   if (ahora) {
     if (!estabaConectada) {
-      log_i("WiFi conectado, IP %s, RSSI %d", WiFi.localIP().toString().c_str(), WiFi.RSSI());
+      // En warning para que salga con el nivel de log por defecto: sirve para ver la señal
+      log_w("WiFi conectado, IP %s, RSSI %d dBm", WiFi.localIP().toString().c_str(), WiFi.RSSI());
       esperaMs = WIFI_REINTENTO_MIN_MS;
     }
     estabaConectada = true;
@@ -43,7 +44,7 @@ void atender() {
   }
 
   if (estabaConectada) {
-    log_w("WiFi perdido");
+    log_w("WiFi perdido (motivo en la linea 'Reason' de arriba)");
     estabaConectada = false;
     ultimoIntentoMs = millis();
   }
