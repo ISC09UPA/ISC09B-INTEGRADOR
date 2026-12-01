@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ProyectoInteligente.Application.Common.Interfaces;
 using ProyectoInteligente.Application.Interfaces;
 using ProyectoInteligente.Domain.Entities;
@@ -11,7 +12,7 @@ namespace ProyectoInteligente.API.Controllers;
 
 [ApiController]
 [Route("api/v1/device")]
-public class DevicePhotoController(IAppDbContext db, IConfiguration config, IPeopleCounterService vision) : ControllerBase
+public class DevicePhotoController(IAppDbContext db, IConfiguration config) : ControllerBase
 {
     private static readonly string[] AllowedTypes = { "image/jpeg", "image/png", "image/bmp" };
     private const long MaxBytes = 10 * 1024 * 1024;
@@ -29,6 +30,9 @@ public class DevicePhotoController(IAppDbContext db, IConfiguration config, IPeo
         if (image == null || image.Length == 0) return BadRequest(new { message = "Falta la imagen" });
         if (image.Length > MaxBytes) return BadRequest(new { message = "La imagen supera 10 MB" });
         if (!AllowedTypes.Contains(image.ContentType)) return BadRequest(new { message = "Formato no soportado" });
+
+        // resolved here, after the key check, so missing Azure keys can't break the 401
+        var vision = HttpContext.RequestServices.GetRequiredService<IPeopleCounterService>();
 
         await using var stream = image.OpenReadStream();
         var conteo = await vision.CountAsync(stream, ct);
