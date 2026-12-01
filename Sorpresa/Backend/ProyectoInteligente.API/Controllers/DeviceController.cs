@@ -28,7 +28,8 @@ public class DeviceController(IAppDbContext db, IConfiguration config) : Control
         if (!KeyOk()) return Unauthorized();
 
         var tag = await db.TagsRfid.FirstOrDefaultAsync(t => t.Uid == req.UidLeido, ct);
-        var usuarioId = tag?.UsuarioId;
+        var usuarioId = tag?.UsuarioId ?? await db.Usuarios
+            .Where(u => u.Activo && u.Correo == req.UidLeido).Select(u => (int?)u.Id).FirstOrDefaultAsync(ct);
 
         var acceso = new Acceso
         {
@@ -102,6 +103,24 @@ public class DeviceController(IAppDbContext db, IConfiguration config) : Control
 
         await db.SaveChangesAsync(ct);
         return Ok();
+    }
+
+    [HttpGet("users")]
+    public async Task<IActionResult> Users(CancellationToken ct)
+    {
+        if (!KeyOk()) return Unauthorized();
+        return Ok(await db.Usuarios.AsNoTracking().Where(u => u.Activo)
+            .Select(u => new { u.Id, u.Nombre, u.Correo, Rol = u.Rol.Nombre }).ToListAsync(ct));
+    }
+
+    [HttpGet("queue")]
+    public async Task<IActionResult> Queue(CancellationToken ct)
+    {
+        if (!KeyOk()) return Unauthorized();
+        return Ok(await db.Turnos.AsNoTracking().Where(t => t.Estado != EstadoTurno.Finalizado)
+            .OrderBy(t => t.LlegadaEn)
+            .Select(t => new { t.Codigo, Paciente = t.Paciente.Nombre, Consultorio = t.Consultorio.Nombre, t.Estado })
+            .ToListAsync(ct));
     }
 
     [HttpPost("occupancy/image")]
