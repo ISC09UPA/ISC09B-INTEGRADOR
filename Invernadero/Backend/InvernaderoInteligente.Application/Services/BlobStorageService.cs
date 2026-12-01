@@ -20,8 +20,8 @@ public sealed class BlobStorageService : IBlobStorageService
         if (extension is not (".jpg" or ".jpeg" or ".png" or ".webp"))
             throw new ArgumentException("Formato no permitido. Usa JPG, PNG o WEBP.", nameof(fileName));
 
-        await _container.CreateIfNotExistsAsync(PublicAccessType.None, cancellationToken: ct);
-        var blobName = $"{Guid.NewGuid():N}{extension}";
+        await _container.CreateIfNotExistsAsync(PublicAccessType.Blob, cancellationToken: ct);
+        var blobName = $"foto_{Guid.NewGuid():N}{extension}";
         var blob = _container.GetBlobClient(blobName);
         var options = new BlobUploadOptions
         {
@@ -39,12 +39,18 @@ public sealed class BlobStorageService : IBlobStorageService
 
     public async Task<BlobPhotoInfo?> GetLatestPhotoAsync(CancellationToken ct = default)
     {
-        BlobPhotoInfo? latest = null;
+        var fotos = await ListAsync(ct);
+        return fotos.OrderByDescending(f => f.LastModified).FirstOrDefault();
+    }
+
+    public async Task<IReadOnlyList<BlobPhotoInfo>> ListAsync(CancellationToken ct = default)
+    {
+        var fotos = new List<BlobPhotoInfo>();
 
         await foreach (var item in _container.GetBlobsAsync(
             traits: BlobTraits.None,
             states: BlobStates.None,
-            prefix: "foto_",
+            prefix: null,
             cancellationToken: ct))
         {
             ct.ThrowIfCancellationRequested();
@@ -53,12 +59,19 @@ public sealed class BlobStorageService : IBlobStorageService
             if (modified is null)
                 continue;
 
-            if (latest is null || modified.Value > latest.LastModified)
-            {
-                latest = new BlobPhotoInfo(item.Name, modified.Value);
-            }
+            fotos.Add(new BlobPhotoInfo(item.Name, modified.Value));
         }
 
-        return latest;
+        return fotos;
     }
+
+    public async Task<Uri> GetBlobUriAsync(string blobName, CancellationToken ct = default)
+    {
+        if (!await ExistsAsync(blobName, ct))
+            throw new FileNotFoundException($"No existe el blob '{blobName}'.");
+        return _container.GetBlobClient(blobName).Uri;
+    }
+
+    public async Task DeleteAsync(string blobName, CancellationToken ct = default) =>
+        await _container.GetBlobClient(blobName).DeleteIfExistsAsync(cancellationToken: ct);
 }

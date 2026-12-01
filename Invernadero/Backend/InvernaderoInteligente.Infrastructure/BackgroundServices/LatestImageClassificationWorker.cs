@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging;
 public sealed class LatestImageClassificationWorker : BackgroundService
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan QuietPeriod = TimeSpan.FromMinutes(5);
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly LatestImageClassificationStore _store;
@@ -72,19 +71,15 @@ public sealed class LatestImageClassificationWorker : BackgroundService
 
         if (photo is null)
         {
-            _logger.LogInformation("Aún no hay fotos con prefijo foto_ en Blob.");
+            _logger.LogInformation("Aún no hay fotos en Blob.");
             return;
         }
 
         if (photo.Name == _lastProcessedBlob)
             return;
 
-        var age = DateTimeOffset.UtcNow - photo.LastModified;
-
-        // La Raspberry sigue subiendo imágenes. Espera a que el lote se calme.
-        if (age < QuietPeriod)
-            return;
-
+        // La Raspberry sube cada foto de forma atómica (upload_blob); no hay
+        // que esperar un "lote" que se calme. Clasificamos cada foto nueva.
         var result = await classifier.ClassifyBlobAsync(photo.Name, ct);
 
         _store.Set(result);

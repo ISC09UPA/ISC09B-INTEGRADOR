@@ -6,7 +6,7 @@
  * última sincronización. Pull-to-refresh para forzar la sincronización.
  */
 import React, { useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
@@ -39,6 +39,10 @@ export default function HomeScreen({ navigation }) {
     alertasActivas,
     modoSinConexion,
     conectividad,
+    actuadores,
+    alternarLuz,
+    alternarVentanas,
+    mostrarToast,
     sincronizar,
   } = useApp();
 
@@ -78,6 +82,24 @@ export default function HomeScreen({ navigation }) {
   const irAAlertas = () => navigation.navigate('Más', { screen: 'Alertas' });
   // Sugerido: tocar una tarjeta lleva al Historial de ese sensor.
   const irAHistorialSensor = (sensor) => navigation.navigate('Historial', { sensor });
+
+  /** Enciende/apaga la luz. */
+  const cambiarLuz = async (encendido) => {
+    try {
+      await alternarLuz(encendido);
+    } catch (error) {
+      mostrarToast('error', error.message);
+    }
+  };
+
+  /** Abre/cierra las ventanas. */
+  const cambiarVentanas = async (abiertas) => {
+    try {
+      await alternarVentanas(abiertas);
+    } catch (error) {
+      mostrarToast('error', error.message);
+    }
+  };
 
   const tarjetasSensores = [
     {
@@ -268,6 +290,43 @@ export default function HomeScreen({ navigation }) {
         {/* Acceso directo al riego manual */}
         <PrimaryButton icon="droplet" label="Regar ahora" onPress={irARiego} style={styles.regar} />
 
+        {/* Control ambiental: luz y ventanas */}
+        <View style={styles.controlAmbiental}>
+          <View style={styles.controlFila}>
+            <View style={styles.controlTextos}>
+              <Text style={styles.controlTitulo}>Iluminación</Text>
+              <Text style={styles.controlDetalle}>
+                {actuadores?.focoEncendido ? 'Luz encendida' : 'Luz apagada'}
+              </Text>
+            </View>
+            <Switch
+              accessibilityLabel="Iluminación"
+              value={actuadores?.focoEncendido ?? false}
+              onValueChange={cambiarLuz}
+              trackColor={{ false: colors.surfaceMuted, true: colors.primary }}
+              thumbColor={colors.white}
+            />
+          </View>
+
+          <View style={styles.controlDivisor} />
+
+          <View style={styles.controlFila}>
+            <View style={styles.controlTextos}>
+              <Text style={styles.controlTitulo}>Ventanas</Text>
+              <Text style={styles.controlDetalle}>
+                {actuadores?.ventanasAbiertas ? 'Ventanas abiertas' : 'Ventanas cerradas'}
+              </Text>
+            </View>
+            <Switch
+              accessibilityLabel="Ventanas"
+              value={actuadores?.ventanasAbiertas ?? false}
+              onValueChange={cambiarVentanas}
+              trackColor={{ false: colors.surfaceMuted, true: colors.primary }}
+              thumbColor={colors.white}
+            />
+          </View>
+        </View>
+
         {/* Estado del dispositivo y última sincronización */}
         <View style={styles.pie}>
           <View style={styles.pieEstado}>
@@ -451,6 +510,35 @@ const styles = StyleSheet.create({
   },
   regar: {
     marginTop: spacing.sm,
+  },
+  controlAmbiental: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    paddingHorizontal: spacing.lg,
+    ...shadows.card,
+  },
+  controlFila: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.lg,
+    gap: spacing.md,
+  },
+  controlTextos: {
+    flex: 1,
+    gap: 2,
+  },
+  controlTitulo: {
+    ...typography.bodyBold,
+    color: colors.textPrimary,
+  },
+  controlDetalle: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  controlDivisor: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.divider,
   },
   pie: {
     flexDirection: 'row',

@@ -10,7 +10,8 @@ PUERTO_SERIAL = '/dev/ttyUSB0'
 BAUD_RATE = 115200
 
 CONNECTION_STRING = ""
-CONTAINER_NAME = "BlobInvernadero"
+# Debe coincidir con AzureBlob:ContainerName del backend (appsettings.json).
+CONTAINER_NAME = "blobstorage"
 
 #Función para leer el puerto serial (Corre en segundo plano continuamente)
 def escuchar_serial():

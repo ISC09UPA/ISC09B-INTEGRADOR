@@ -23,6 +23,7 @@ import * as plantsService from '../services/plantsService';
 import * as alertsService from '../services/alertsService';
 import * as galleryService from '../services/galleryService';
 import * as profileService from '../services/profileService';
+import * as actuatorsService from '../services/actuatorsService';
 
 const AppContext = createContext(null);
 
@@ -51,6 +52,8 @@ const estadoInicial = {
 
   riego: null, // { automatico, umbral, manualSegundos, bomba }
   riegoCargando: true,
+
+  actuadores: null, // { focoEncendido, ventanasAbiertas, bombaEstado }
 
   alertas: [],
 
@@ -93,7 +96,7 @@ export function AppProvider({ children }) {
   const cargarDatosIniciales = useCallback(async () => {
     setState((prev) => ({ ...prev, lecturasCargando: true }));
     try {
-      const [lecturas, riego, plantasData, alertas, galeria, perfil, preferencias, dispositivo, consumo, eventosRiego, notificaciones] =
+      const [lecturas, riego, plantasData, alertas, galeria, perfil, preferencias, dispositivo, consumo, eventosRiego, notificaciones, actuadores] =
         await Promise.all([
           sensorsService.obtenerLecturas(),
           wateringService.obtenerEstado(),
@@ -106,6 +109,7 @@ export function AppProvider({ children }) {
           wateringService.obtenerConsumo(),
           wateringService.obtenerEventos(MES_MOCK),
           profileService.obtenerNotificaciones(),
+          actuatorsService.obtenerActuadores(),
         ]);
 
       setState((prev) => ({
@@ -128,6 +132,7 @@ export function AppProvider({ children }) {
         perfil,
         preferencias,
         notificaciones,
+        actuadores,
         conectividad: {
           ...prev.conectividad,
           raspberryEnLinea: dispositivo.enLinea,
@@ -300,6 +305,20 @@ export function AppProvider({ children }) {
       return riego;
     }
 
+    /** Enciende o apaga la luz (lámpara). */
+    async function alternarLuz(encendido) {
+      const actuadores = await actuatorsService.alternarLuz(encendido);
+      setState((prev) => ({ ...prev, actuadores }));
+      return actuadores;
+    }
+
+    /** Abre o cierra las ventanas. */
+    async function alternarVentanas(abiertas) {
+      const actuadores = await actuatorsService.alternarVentanas(abiertas);
+      setState((prev) => ({ ...prev, actuadores }));
+      return actuadores;
+    }
+
     /** Recarga los eventos de riego del mes indicado (1-12). */
     async function cargarEventosRiego(mes) {
       setState((prev) => ({ ...prev, eventosRiegoCargando: true }));
@@ -448,6 +467,8 @@ export function AppProvider({ children }) {
       fijarDuracionManual,
       iniciarRiego,
       detenerRiego,
+      alternarLuz,
+      alternarVentanas,
       cargarEventosRiego,
       cargarHistorial,
       marcarAlertasLeidas,

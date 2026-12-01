@@ -60,17 +60,24 @@ namespace InvernaderoInteligente.Infrastructure.ExternalServices
             await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
             _context.Usuarios.Add(usuario);
             await _context.SaveChangesAsync(cancellationToken);
-
-            await _emailService.EnviarCorreoAsync(
-                new EnviarCorreoDto
-                {
-                    Destinatario = usuario.correo,
-                    Asunto = "Bienvenido a Invernadero Inteligente",
-                    Mensaje = $"Hola {usuario.nombre}, tu cuenta fue creada correctamente. Ya puedes iniciar sesión en Invernadero Inteligente."
-                },
-                cancellationToken);
-
             await transaction.CommitAsync(cancellationToken);
+
+            // El correo de bienvenida es best-effort: si falla no debe romper el registro.
+            try
+            {
+                await _emailService.EnviarCorreoAsync(
+                    new EnviarCorreoDto
+                    {
+                        Destinatario = usuario.correo,
+                        Asunto = "Bienvenido a Invernadero Inteligente",
+                        Mensaje = $"Hola {usuario.nombre}, tu cuenta fue creada correctamente. Ya puedes iniciar sesión en Invernadero Inteligente."
+                    },
+                    cancellationToken);
+            }
+            catch
+            {
+                // Se ignora: la cuenta queda registrada aunque el correo no se envíe.
+            }
 
             return GenerarRespuesta(usuario);
         }

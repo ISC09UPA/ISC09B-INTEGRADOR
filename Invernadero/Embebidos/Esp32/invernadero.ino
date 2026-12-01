@@ -143,6 +143,8 @@ void setup() {
 // =====================================================
 void loop() {
 
+  leerComandos();
+
   leerTemperatura();
 
   leerSensoresSuelo();
@@ -418,6 +420,57 @@ void regar() {
   bombaEncendida = false;
 
   delay(3000);
+}
+
+// =====================================================
+// COMANDOS SERIALES (desde la app vía Raspberry Pi)
+// Formato esperado por línea:
+//   LUZ:ON | LUZ:OFF
+//   VENTANA:ABRIR | VENTANA:CERRAR
+//   RIEGO:<segundos>
+// =====================================================
+void leerComandos() {
+
+  if (!Serial.available()) {
+    return;
+  }
+
+  String linea = Serial.readStringUntil('\n');
+  linea.trim();
+  linea.toUpperCase();
+
+  if (linea.startsWith("LUZ:ON")) {
+    encenderFoco();
+    Serial.println("LUZ ENCENDIDA");
+  }
+  else if (linea.startsWith("LUZ:OFF")) {
+    apagarFoco();
+    Serial.println("LUZ APAGADA");
+  }
+  else if (linea.startsWith("VENTANA:ABRIR")) {
+    abrirVentanas();
+  }
+  else if (linea.startsWith("VENTANA:CERRAR")) {
+    cerrarVentanas();
+  }
+  else if (linea.startsWith("RIEGO:")) {
+    String valor = linea.substring(6);
+    int segundos = valor.toInt();
+    if (segundos <= 0) segundos = 5;
+    if (segundos > 120) segundos = 120;
+
+    Serial.print("RIEGO MANUAL: ");
+    Serial.print(segundos);
+    Serial.println(" s");
+
+    bombaEncendida = true;
+    digitalWrite(BOMBA, HIGH);
+    delay((unsigned long)segundos * 1000UL);
+    digitalWrite(BOMBA, LOW);
+    bombaEncendida = false;
+
+    Serial.println("RIEGO MANUAL COMPLETADO");
+  }
 }
 
 // =====================================================

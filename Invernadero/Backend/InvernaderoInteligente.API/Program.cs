@@ -3,6 +3,8 @@ using Azure.Messaging.ServiceBus;
 using InvernaderoInteligente.Application.Interfaces;
 using InvernaderoInteligente.Infrastructure;
 using InvernaderoInteligente.Infrastructure.ExternalServices;
+using InvernaderoInteligente.Infrastructure.Persistence;
+using InvernaderoInteligente.Infrastructure.Repositories;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using NSwag.AspNetCore;
@@ -46,6 +48,13 @@ builder.Services.Configure<MachineLearningSettings>(builder.Configuration.GetSec
 builder.Services.AddHttpClient<IMachinLearningService, MachinLearningService>();
 builder.Services.AddScoped<IProcesarLecturasService, ProcesarLecturasService>();
 
+builder.Services.AddScoped<IPrediccionRiegoRepository, PrediccionRiegoRepository>();
+builder.Services.AddScoped<IClasificacionImagenRepository, ClasificacionImagenRepository>();
+builder.Services.AddScoped<IRiegoRepository, RiegoRepository>();
+builder.Services.AddScoped<IWateringService, WateringService>();
+builder.Services.AddScoped<IActuadoresService, ActuadoresService>();
+builder.Services.AddSingleton<LatestImageClassificationStore>();
+
 var bus = builder.Configuration.GetSection("ServiceBus").Get<ServiceBusSettings>() ?? new ServiceBusSettings();
 if (!string.IsNullOrWhiteSpace(bus.LecturasConnectionString))
 {
@@ -57,8 +66,33 @@ if (!string.IsNullOrWhiteSpace(bus.ComandosConnectionString))
     builder.Services.AddKeyedSingleton("comandos", (_, _) => new ServiceBusClient(bus.ComandosConnectionString));
     builder.Services.AddSingleton<IBusServices, BusService>();
 }
+else
+{
+    builder.Services.AddSingleton<IBusServices, NullBusService>();
+}
+
+if (!string.IsNullOrWhiteSpace(builder.Configuration["AzureBlob:ConnectionString"]))
+{
+    builder.Services.AddHostedService<LatestImageClassificationWorker>();
+}
 
 var app = builder.Build();
+
+// Crea las tablas nuevas (Clasificaciones, Predicciones, EventosRiego,
+// ConfiguracionRiego) si no existen en la BD Azure. Idempotente.
+try
+{
+    using (var scope = app.Services.CreateScope())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await DbInitializer.EnsureTablasNuevasAsync(db);
+    }
+}
+catch (Exception ex)
+{
+    var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DbInitializer");
+    logger.LogError(ex, "No se pudieron crear las tablas nuevas en la base de datos.");
+}
 
 app.UseHttpsRedirection();
 

@@ -16,6 +16,10 @@ namespace InvernaderoInteligente.Infrastructure.Persistence
         public DbSet<Especie> Especies { get; set; }
         public DbSet<Actuador> Actuadores { get; set; }
         public DbSet<HisRiesgo> HisRiesgos { get; set; }
+        public DbSet<PrediccionRiegoRegistro> Predicciones { get; set; }
+        public DbSet<ClasificacionImagen> Clasificaciones { get; set; }
+        public DbSet<EventoRiego> EventosRiego { get; set; }
+        public DbSet<ConfiguracionRiego> ConfiguracionRiego { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -132,6 +136,54 @@ namespace InvernaderoInteligente.Infrastructure.Persistence
                 entity.HasOne(h => h.Actuador)
                       .WithMany(a => a.HisRiesgos)
                       .HasForeignKey(h => h.id_Actuador);
+            });
+
+            modelBuilder.Entity<PrediccionRiegoRegistro>(entity =>
+            {
+                entity.ToTable("Predicciones");
+                entity.HasKey(p => p.id_Prediccion);
+                entity.Property(p => p.id_Prediccion).ValueGeneratedOnAdd();
+                entity.Property(p => p.dispositivo).IsRequired().HasMaxLength(100);
+                entity.Property(p => p.maceta).IsRequired().HasMaxLength(50);
+                entity.Property(p => p.regar).IsRequired().HasMaxLength(2);
+                entity.Property(p => p.fecha_Prediccion).IsRequired().HasColumnType("datetime");
+            });
+
+            modelBuilder.Entity<ClasificacionImagen>(entity =>
+            {
+                entity.ToTable("Clasificaciones");
+                entity.HasKey(c => c.id_Clasificacion);
+                entity.Property(c => c.id_Clasificacion).ValueGeneratedOnAdd();
+                entity.Property(c => c.blobName).IsRequired().HasMaxLength(255);
+                entity.Property(c => c.topTag).HasMaxLength(100);
+                entity.Property(c => c.topProbability).IsRequired().HasColumnType("float");
+                entity.Property(c => c.fecha_Clasificacion).IsRequired().HasColumnType("datetime");
+            });
+
+            modelBuilder.Entity<EventoRiego>(entity =>
+            {
+                entity.ToTable("EventosRiego");
+                entity.HasKey(e => e.id_Evento);
+                entity.Property(e => e.id_Evento).ValueGeneratedOnAdd();
+                entity.Property(e => e.tipo).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.duracionSeg).IsRequired();
+                entity.Property(e => e.litros).IsRequired().HasColumnType("float");
+                entity.Property(e => e.fecha).IsRequired().HasColumnType("datetime");
+            });
+
+            modelBuilder.Entity<ConfiguracionRiego>(entity =>
+            {
+                entity.ToTable("ConfiguracionRiego");
+                entity.HasKey(c => c.id_Configuracion);
+                entity.Property(c => c.id_Configuracion).ValueGeneratedOnAdd();
+                entity.Property(c => c.automatico).IsRequired();
+                entity.Property(c => c.umbral).IsRequired().HasColumnType("float");
+                entity.Property(c => c.umbralMin).IsRequired().HasColumnType("float");
+                entity.Property(c => c.umbralMax).IsRequired().HasColumnType("float");
+                entity.Property(c => c.bombaEstado).IsRequired().HasMaxLength(20);
+                entity.Property(c => c.segundosRestantes).IsRequired();
+                entity.Property(c => c.focoEncendido).IsRequired();
+                entity.Property(c => c.ventanasAbiertas).IsRequired();
             });
         }
     }

@@ -6,6 +6,7 @@
  */
 import React, { useState } from 'react';
 import {
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -97,14 +98,18 @@ export default function PlantScreen({ navigation }) {
             onPress={() => setFotoVisible(true)}
             style={({ pressed }) => [pressed && styles.pulsado]}
           >
-            <LinearGradient
-              colors={[foto.color, colors.primaryDark]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.foto}
-            >
-              <Ionicons name="leaf" size={56} color="rgba(255, 255, 255, 0.45)" />
-            </LinearGradient>
+            {foto.url ? (
+              <Image source={{ uri: foto.url }} style={styles.foto} resizeMode="cover" />
+            ) : (
+              <LinearGradient
+                colors={[foto.color, colors.primaryDark]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.foto}
+              >
+                <Ionicons name="leaf" size={56} color="rgba(255, 255, 255, 0.45)" />
+              </LinearGradient>
+            )}
             <View style={styles.fotoEtiqueta}>
               <Text style={styles.fotoEtiquetaTexto}>{foto.etiqueta}</Text>
             </View>
@@ -207,14 +212,18 @@ export default function PlantScreen({ navigation }) {
             <Feather name="x" size={22} color={colors.white} />
           </Pressable>
           {foto ? (
-            <LinearGradient
-              colors={[foto.color, colors.primaryDark]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.visorFoto}
-            >
-              <Ionicons name="leaf" size={72} color="rgba(255, 255, 255, 0.45)" />
-            </LinearGradient>
+            foto.url ? (
+              <Image source={{ uri: foto.url }} style={styles.visorFoto} resizeMode="contain" />
+            ) : (
+              <LinearGradient
+                colors={[foto.color, colors.primaryDark]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.visorFoto}
+              >
+                <Ionicons name="leaf" size={72} color="rgba(255, 255, 255, 0.45)" />
+              </LinearGradient>
+            )
           ) : null}
           <Text style={styles.visorFecha}>{foto?.etiqueta}</Text>
         </View>

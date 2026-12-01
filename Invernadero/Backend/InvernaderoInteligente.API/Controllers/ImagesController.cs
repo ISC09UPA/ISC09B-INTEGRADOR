@@ -12,11 +12,16 @@ public class ImagesController : ControllerBase
 
     private readonly IImageClassificationService _service;
     private readonly IBlobStorageService _blobs;
+    private readonly IClasificacionImagenRepository _clasificaciones;
 
-    public ImagesController(IImageClassificationService service, IBlobStorageService blobs)
+    public ImagesController(
+        IImageClassificationService service,
+        IBlobStorageService blobs,
+        IClasificacionImagenRepository clasificaciones)
     {
         _service = service;
         _blobs = blobs;
+        _clasificaciones = clasificaciones;
     }
 
     [HttpPost("upload")]
@@ -33,7 +38,12 @@ public class ImagesController : ControllerBase
         {
             await using var stream = file.OpenReadStream();
             var blobName = await _blobs.UploadPhotoAsync(stream, file.FileName, file.ContentType, ct);
-            return Ok(new { blobName, message = "Imagen guardada. Usa blobName en POST /api/images/classify." });
+            return Ok(new
+            {
+                blobName,
+                url = Url.Action(nameof(GetImage), new { blobName }),
+                message = "Imagen guardada. Usa blobName en POST /api/images/classify."
+            });
         }
         catch (ArgumentException ex)
         {
@@ -49,5 +59,65 @@ public class ImagesController : ControllerBase
         try { return Ok(await _service.ClassifyBlobAsync(request.BlobName, ct)); }
         catch (FileNotFoundException ex) { return NotFound(ex.Message); }
     }
-}
 
+    [HttpGet("latest")]
+    public async Task<ActionResult<ImageClassificationResultDto?>> Latest(CancellationToken ct)
+    {
+        var ultimas = await _clasificaciones.ObtenerUltimasAsync(1, ct);
+        return Ok(ultimas.FirstOrDefault());
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> List(CancellationToken ct)
+    {
+        var fotos = await _blobs.ListAsync(ct);
+        var ordenadas = fotos.OrderByDescending(f => f.LastModified).ToList();
+
+        var items = ordenadas.Select(f => new
+        {
+            id = f.Name,
+            etiqueta = FormatearFecha(f.LastModified),
+            blobName = f.Name,
+            url = Url.Action(nameof(GetImage), new { blobName = f.Name }),
+            color = "#5E9B47"
+        }).ToList();
+
+        var fotoPlanta = items.FirstOrDefault();
+
+        return Ok(new { fotos = items, fotoPlanta });
+    }
+
+    [HttpDelete("{blobName}")]
+    public async Task<IActionResult> Delete(string blobName, CancellationToken ct)
+    {
+        await _blobs.DeleteAsync(blobName, ct);
+        return Ok(new { ok = true });
+    }
+
+    [HttpGet("{blobName}")]
+    public async Task<IActionResult> GetImage(string blobName, CancellationToken ct)
+    {
+        if (!await _blobs.ExistsAsync(blobName, ct))
+            return NotFound();
+
+        var stream = await _blobs.OpenReadAsync(blobName, ct);
+        return File(stream, ObtenerContentType(blobName));
+    }
+
+    private static string ObtenerContentType(string blobName) =>
+        Path.GetExtension(blobName).ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            _ => "application/octet-stream"
+        };
+
+    private static string FormatearFecha(DateTimeOffset fecha)
+    {
+        var local = fecha.LocalDateTime;
+        if (local.Date == DateTime.Today)
+            return $"Hoy, {local:HH:mm}";
+        return local.ToString("dd MMM");
+    }
+}
