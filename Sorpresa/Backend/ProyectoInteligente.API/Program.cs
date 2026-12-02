@@ -17,6 +17,7 @@ var visionOptions = builder.Configuration.GetSection("AzureVision").Get<AzureVis
 var openAiOptions = builder.Configuration.GetSection("AzureOpenAI").Get<AzureOpenAIOptions>() ?? new AzureOpenAIOptions();
 var blobOptions = builder.Configuration.GetSection("AzureBlob").Get<AzureBlobOptions>() ?? new AzureBlobOptions();
 var emailOptions = builder.Configuration.GetSection("AzureEmail").Get<AzureEmailOptions>() ?? new AzureEmailOptions();
+var busOptions = builder.Configuration.GetSection("AzureServiceBus").Get<AzureServiceBusOptions>() ?? new AzureServiceBusOptions();
 
 builder.Services.AddControllers().AddJsonOptions(o =>
 {
@@ -71,6 +72,12 @@ builder.Services.AddSingleton(emailOptions);
 builder.Services.AddSingleton<IBlobStorageService, AzureBlobStorageService>();
 builder.Services.AddSingleton<IEmailService, AzureEmailService>();
 builder.Services.AddSingleton<IEmailTokenService, EmailTokenService>();
+
+// Service Bus: the API publishes events, a background consumer processes them
+builder.Services.AddSingleton(busOptions);
+builder.Services.AddSingleton<IEventPublisher, AzureServiceBusPublisher>();
+builder.Services.AddHostedService<EventConsumer>();
+builder.Services.AddScoped<IOcupacionService, OcupacionService>();
 
 builder.Services.AddCors(o => o.AddPolicy("AllowAll", p => p.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader()));
 

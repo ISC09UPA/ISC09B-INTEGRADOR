@@ -14,7 +14,7 @@ namespace ProyectoInteligente.API.Controllers;
 
 [ApiController]
 [Route("api/v1/device")]
-public class DeviceController(IAppDbContext db, IConfiguration config, IHubContext<ClinicHub> hub) : ControllerBase
+public class DeviceController(IAppDbContext db, IConfiguration config, IHubContext<ClinicHub> hub, IOcupacionService ocupacion) : ControllerBase
 {
     private bool KeyOk()
     {
@@ -99,15 +99,7 @@ public class DeviceController(IAppDbContext db, IConfiguration config, IHubConte
     {
         if (!KeyOk()) return Unauthorized();
 
-        db.OcupacionesSala.Add(new OcupacionSala { Personas = req.Personas, FotoUrl = req.FotoUrl });
-
-        var valor = await db.Configuraciones.Where(c => c.Clave == "capacidad_sala").Select(c => c.Valor).FirstOrDefaultAsync(ct);
-        if (int.TryParse(valor, out var capacidad) && req.Personas >= capacidad
-            && !await db.Alertas.AnyAsync(a => a.Tipo == TipoAlerta.SalaLlena && !a.Leida, ct))
-            db.Alertas.Add(new Alerta { Tipo = TipoAlerta.SalaLlena, Mensaje = $"Sala llena: {req.Personas} personas (capacidad {capacidad})" });
-
-        await db.SaveChangesAsync(ct);
-        await hub.Ocupacion(req.Personas, capacidad);
+        await ocupacion.RegistrarAsync(req.Personas, req.FotoUrl, ct);
         return Ok();
     }
 
@@ -144,15 +136,7 @@ public class DeviceController(IAppDbContext db, IConfiguration config, IHubConte
         await using var copia = image.OpenReadStream();
         var blobName = await blobs.UploadAsync(copia, image.ContentType, "sala", ct);
 
-        db.OcupacionesSala.Add(new OcupacionSala { Personas = personas, FotoUrl = blobName });
-
-        var valor = await db.Configuraciones.Where(c => c.Clave == "capacidad_sala").Select(c => c.Valor).FirstOrDefaultAsync(ct);
-        if (int.TryParse(valor, out var capacidad) && personas >= capacidad
-            && !await db.Alertas.AnyAsync(a => a.Tipo == TipoAlerta.SalaLlena && !a.Leida, ct))
-            db.Alertas.Add(new Alerta { Tipo = TipoAlerta.SalaLlena, Mensaje = $"Sala llena: {personas} personas (capacidad {capacidad})" });
-
-        await db.SaveChangesAsync(ct);
-        await hub.Ocupacion(personas, capacidad);
+        await ocupacion.RegistrarAsync(personas, blobName, ct);
         return Ok(new { personas });
     }
 }
