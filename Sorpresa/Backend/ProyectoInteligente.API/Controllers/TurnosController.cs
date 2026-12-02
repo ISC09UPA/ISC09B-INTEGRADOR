@@ -27,7 +27,7 @@ public class TurnosController(IAppDbContext db, IHubContext<ClinicHub> hub) : Co
             .SendAsync("turnoActualizado", new { turno.Codigo, Estado = turno.Estado.ToString() });
     }
 
-    // patient: my active turn and my position in the queue
+    // patient: my active turn, my position and an estimated wait
     [Authorize(Roles = "paciente")]
     [HttpGet("turnos/mine")]
     public async Task<IActionResult> Mine(CancellationToken ct)
@@ -39,11 +39,20 @@ public class TurnosController(IAppDbContext db, IHubContext<ClinicHub> hub) : Co
         if (turno == null) return Ok(new { activo = false });
 
         var posicion = 0;
+        var esperaEstimadaMin = 0;
         if (turno.Estado == EstadoTurno.EnEspera)
+        {
             posicion = 1 + await db.Turnos.CountAsync(t => t.ConsultorioId == turno.ConsultorioId
                 && t.Estado == EstadoTurno.EnEspera && t.LlegadaEn < turno.LlegadaEn, ct);
 
-        return Ok(new { activo = true, turno.Codigo, turno.Estado, posicion });
+            // the estimate adapts to the real length of past consultations
+            var enCurso = await db.Turnos.CountAsync(t => t.ConsultorioId == turno.ConsultorioId
+                && (t.Estado == EstadoTurno.Llamado || t.Estado == EstadoTurno.EnConsulta), ct);
+            var promedio = await Estadisticas.ConsultaPromedioAsync(db, ct);
+            esperaEstimadaMin = (int)Math.Round((posicion - 1 + enCurso) * promedio);
+        }
+
+        return Ok(new { activo = true, turno.Codigo, turno.Estado, posicion, esperaEstimadaMin });
     }
 
     // doctor: the queue of my office
