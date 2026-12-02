@@ -1,47 +1,33 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ProyectoInteligente.Application.Common.Interfaces;
 using ProyectoInteligente.Application.Interfaces;
 using ProyectoInteligente.Domain.Entities;
+using ProyectoInteligente.Domain.Enums;
 
 namespace ProyectoInteligente.Infrastructure.Services;
 
-public class IntegracionService : IIntegracionService
+// singleton, so the scoped DbContext is created per call through a scope
+public class IntegracionService(IServiceScopeFactory scopes, ILogger<IntegracionService> logger) : IIntegracionService
 {
-    private readonly ILogger<IntegracionService> _logger;
-
-    public IntegracionService(ILogger<IntegracionService> logger)
+    public async Task GuardarEnDbSqlAsync(ResumenDeteccion datos, CancellationToken ct = default)
     {
-        _logger = logger;
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
+
+        db.OcupacionesSala.Add(new OcupacionSala { Personas = datos.Personas });
+
+        var valor = await db.Configuraciones.Where(c => c.Clave == "capacidad_sala").Select(c => c.Valor).FirstOrDefaultAsync(ct);
+        if (int.TryParse(valor, out var capacidad) && datos.Personas >= capacidad
+            && !await db.Alertas.AnyAsync(a => a.Tipo == TipoAlerta.SalaLlena && !a.Leida, ct))
+            db.Alertas.Add(new Alerta { Tipo = TipoAlerta.SalaLlena, Mensaje = $"Sala llena: {datos.Personas} personas (capacidad {capacidad})" });
+
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("Ocupacion guardada: {Personas} personas", datos.Personas);
     }
 
-    /// <summary>
-    /// Guarda el resumen generado por Azure en tu base de datos MySQL.
-    /// </summary>
-    public void GuardarEnDbSql(ResumenDeteccion datos)
-    {
-        _logger.LogInformation("[BD SQL] Preparando para guardar: Personas={Personas}, Hora={Hora}, Resumen={Resumen}", 
-            datos.Personas, datos.Hora, datos.Resumen);
-
-        // =====================================================================
-        // >>> [AQUI COLOCA TU CONEXION Y TU CONSULTA A MYSQL] <<<
-        // Ejemplo con MySqlConnector / Pomelo:
-        // using var conexion = new MySqlConnection(cadenaConexion);
-        // conexion.Open();
-        // var query = "INSERT INTO detecciones (personas, hora, resumen, fecha_registro) VALUES (@p, @h, @r, NOW())";
-        // =====================================================================
-    }
-
-    /// <summary>
-    /// Envía los datos o notificación hacia tu aplicación móvil.
-    /// </summary>
-    public void EnviarAAppMovil(ResumenDeteccion datos)
-    {
-        _logger.LogInformation("[APP MOVIL] Preparando envío hacia la app móvil: {Resumen}", datos.Resumen);
-
-        // =====================================================================
-        // >>> [AQUI COLOCA EL ENVIO A TU APP MOVIL] <<<
-        // Ejemplo:
-        // - Enviar notificación Push (Firebase FCM, OneSignal, Expo Push API)
-        // - O WebSocket / SignalR para actualizar la pantalla en vivo
-        // =====================================================================
-    }
+    // the mobile app polls the API, so there is nothing to push
+    public void EnviarAAppMovil(ResumenDeteccion datos) =>
+        logger.LogInformation("Resumen listo para la app: {Resumen}", datos.Resumen);
 }

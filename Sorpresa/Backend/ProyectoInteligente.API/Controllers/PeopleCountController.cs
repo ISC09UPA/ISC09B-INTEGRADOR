@@ -41,13 +41,14 @@ public class PeopleCountController : ControllerBase
         if (!AllowedTypes.Contains(image.ContentType))
             return BadRequest("Formato no soportado. Usa JPG, PNG o BMP.");
 
-        string horaRegistro = DateTime.Now.ToString("HH:mm:ss");
+        // Mexico has no DST now, and the container clock is UTC
+        string horaRegistro = DateTime.UtcNow.AddHours(-6).ToString("HH:mm:ss");
 
-        // 1. Análisis con Azure Vision
+        // 1. Azure Vision analysis
         await using var stream = image.OpenReadStream();
         var peopleCount = await _visionService.CountAsync(stream, cancellationToken);
 
-        // 2. Azure OpenAI (gpt-4.1) sintetiza el texto crudo y genera el resumen JSON
+        // 2. Azure OpenAI (gpt-4.1) summarizes the raw context into the JSON summary
         var resumenIa = await _openAiService.GenerarResumenAsync(
             peopleCount.ContextoCrudo,
             peopleCount.TotalPeople,
@@ -55,13 +56,14 @@ public class PeopleCountController : ControllerBase
         );
         peopleCount.ResumenIa = resumenIa;
 
-        // 3. Canalizar a Base de Datos MySQL
-        _integracionService.GuardarEnDbSql(resumenIa);
+        // 3. Save to SQL Server (store the count Vision measured, not what the model wrote)
+        resumenIa.Personas = peopleCount.TotalPeople;
+        await _integracionService.GuardarEnDbSqlAsync(resumenIa, cancellationToken);
 
-        // 4. Canalizar hacia la App Móvil
+        // 4. Hand off to the mobile app
         _integracionService.EnviarAAppMovil(resumenIa);
 
-        // 5. Retornar el DTO con personas, hora y resumen
+        // 5. Return the DTO with count, time and summary
         return Ok(peopleCount.ToDto());
     }
 }

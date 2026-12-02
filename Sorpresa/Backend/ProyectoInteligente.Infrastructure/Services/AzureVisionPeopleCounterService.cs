@@ -23,7 +23,8 @@ public class AzureVisionPeopleCounterService : IPeopleCounterService
 
     public async Task<PeopleCount> CountAsync(Stream image, CancellationToken cancellationToken = default)
     {
-        var horaActual = DateTime.Now.ToString("HH:mm:ss");
+        // Mexico has no DST now, and the container clock is UTC
+        var horaActual = DateTime.UtcNow.AddHours(-6).ToString("HH:mm:ss");
 
         var result = await _client.AnalyzeAsync(
             BinaryData.FromStream(image),
@@ -40,7 +41,7 @@ public class AzureVisionPeopleCounterService : IPeopleCounterService
 
         string descripcionVisual = result.Value.Caption?.Text ?? "Sin descripción disponible";
 
-        // Armar contexto crudo para Azure OpenAI
+        // Raw context for Azure OpenAI
         var sb = new StringBuilder();
         sb.AppendLine("[ANÁLISIS_IMAGEN]");
         sb.AppendLine($"Hora de captura / detección: {horaActual}");

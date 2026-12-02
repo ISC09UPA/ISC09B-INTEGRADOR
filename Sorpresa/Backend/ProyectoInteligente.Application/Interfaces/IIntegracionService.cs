@@ -4,6 +4,6 @@ namespace ProyectoInteligente.Application.Interfaces;
 
 public interface IIntegracionService
 {
-    void GuardarEnDbSql(ResumenDeteccion datos);
+    Task GuardarEnDbSqlAsync(ResumenDeteccion datos, CancellationToken ct = default);
     void EnviarAAppMovil(ResumenDeteccion datos);
 }
