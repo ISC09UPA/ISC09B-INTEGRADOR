@@ -1,18 +1,20 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ProyectoInteligente.Application.Common.Interfaces;
 using ProyectoInteligente.Application.Interfaces;
 using ProyectoInteligente.Domain.Entities;
 using ProyectoInteligente.Domain.Enums;
+using ProyectoInteligente.Infrastructure.Hubs;
 
 namespace ProyectoInteligente.API.Controllers;
 
 [ApiController]
 [Route("api/v1/device")]
-public class DevicePhotoController(IAppDbContext db, IConfiguration config) : ControllerBase
+public class DevicePhotoController(IAppDbContext db, IConfiguration config, IHubContext<ClinicHub> hub) : ControllerBase
 {
     private static readonly string[] AllowedTypes = { "image/jpeg", "image/png", "image/bmp" };
     private const long MaxBytes = 10 * 1024 * 1024;
@@ -46,6 +48,7 @@ public class DevicePhotoController(IAppDbContext db, IConfiguration config) : Co
             db.Alertas.Add(new Alerta { Tipo = TipoAlerta.SalaLlena, Mensaje = $"Sala llena: {personas} personas (capacidad {capacidad})" });
 
         await db.SaveChangesAsync(ct);
+        await hub.Ocupacion(personas, capacidad);
         return Ok(new { personas });
     }
 }

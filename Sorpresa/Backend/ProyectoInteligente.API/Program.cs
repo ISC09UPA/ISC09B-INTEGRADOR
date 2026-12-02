@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using ProyectoInteligente.Application.Common.Interfaces;
 using ProyectoInteligente.Application.Interfaces;
 using ProyectoInteligente.Infrastructure.Auth;
+using ProyectoInteligente.Infrastructure.Hubs;
 using ProyectoInteligente.Infrastructure.Options;
 using ProyectoInteligente.Infrastructure.Persistence;
 using ProyectoInteligente.Infrastructure.Services;
@@ -24,6 +25,7 @@ builder.Services.AddControllers().AddJsonOptions(o =>
 });
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+builder.Services.AddSignalR();
 
 builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlServer(
     builder.Configuration.GetConnectionString("DefaultConnection"),
@@ -41,6 +43,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)),
         RoleClaimType = "role",
         NameClaimType = "name"
+    };
+    // WebSockets can't send an Authorization header, so the hub takes the token from the query string
+    o.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = ctx =>
+        {
+            var token = ctx.Request.Query["access_token"];
+            if (!string.IsNullOrEmpty(token) && ctx.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                ctx.Token = token;
+            return Task.CompletedTask;
+        }
     };
 });
 builder.Services.AddAuthorization();
@@ -80,4 +93,5 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<ClinicHub>("/hubs/clinic");
 app.Run();

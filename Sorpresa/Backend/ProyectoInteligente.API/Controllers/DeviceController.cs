@@ -1,18 +1,20 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using ProyectoInteligente.Application.Common.Interfaces;
 using ProyectoInteligente.Application.DTOs;
 using ProyectoInteligente.Application.Interfaces;
 using ProyectoInteligente.Domain.Entities;
 using ProyectoInteligente.Domain.Enums;
+using ProyectoInteligente.Infrastructure.Hubs;
 
 namespace ProyectoInteligente.API.Controllers;
 
 [ApiController]
 [Route("api/v1/device")]
-public class DeviceController(IAppDbContext db, IConfiguration config) : ControllerBase
+public class DeviceController(IAppDbContext db, IConfiguration config, IHubContext<ClinicHub> hub) : ControllerBase
 {
     private bool KeyOk()
     {
@@ -86,6 +88,9 @@ public class DeviceController(IAppDbContext db, IConfiguration config) : Control
         }
 
         await db.SaveChangesAsync(ct);
+        if (codigo != null) await hub.ColaActualizada();
+        if (req.Resultado == ResultadoAcceso.Denegado)
+            await hub.Clients.Group("admin").SendAsync("alerta", new { tipo = "AccesoDenegado", mensaje = $"Acceso denegado: {req.UidLeido} ({req.Motivo})" });
         return Ok(new { acceso.Id, turno = codigo });
     }
 
@@ -102,6 +107,7 @@ public class DeviceController(IAppDbContext db, IConfiguration config) : Control
             db.Alertas.Add(new Alerta { Tipo = TipoAlerta.SalaLlena, Mensaje = $"Sala llena: {req.Personas} personas (capacidad {capacidad})" });
 
         await db.SaveChangesAsync(ct);
+        await hub.Ocupacion(req.Personas, capacidad);
         return Ok();
     }
 
@@ -146,6 +152,7 @@ public class DeviceController(IAppDbContext db, IConfiguration config) : Control
             db.Alertas.Add(new Alerta { Tipo = TipoAlerta.SalaLlena, Mensaje = $"Sala llena: {personas} personas (capacidad {capacidad})" });
 
         await db.SaveChangesAsync(ct);
+        await hub.Ocupacion(personas, capacidad);
         return Ok(new { personas });
     }
 }

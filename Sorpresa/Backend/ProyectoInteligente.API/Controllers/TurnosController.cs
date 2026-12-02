@@ -1,20 +1,31 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using ProyectoInteligente.Application.Common.Interfaces;
+using ProyectoInteligente.Domain.Entities;
 using ProyectoInteligente.Domain.Enums;
+using ProyectoInteligente.Infrastructure.Hubs;
 
 namespace ProyectoInteligente.API.Controllers;
 
 [ApiController]
 [Route("api/v1")]
 [Authorize]
-public class TurnosController(IAppDbContext db) : ControllerBase
+public class TurnosController(IAppDbContext db, IHubContext<ClinicHub> hub) : ControllerBase
 {
     private int UserId => int.Parse(User.FindFirst("sub")!.Value);
 
     private Task<int?> MiConsultorio(int uid, CancellationToken ct) =>
         db.Doctores.Where(d => d.UsuarioId == uid).Select(d => (int?)d.ConsultorioId).FirstOrDefaultAsync(ct);
+
+    // everyone refetches the queue, and the affected patient gets their new state
+    private async Task Notificar(Turno turno)
+    {
+        await hub.ColaActualizada();
+        await hub.Clients.Group($"user-{turno.PacienteId}")
+            .SendAsync("turnoActualizado", new { turno.Codigo, Estado = turno.Estado.ToString() });
+    }
 
     // patient: my active turn and my position in the queue
     [Authorize(Roles = "paciente")]
@@ -67,6 +78,7 @@ public class TurnosController(IAppDbContext db) : ControllerBase
         turno.Estado = EstadoTurno.Llamado;
         turno.LlamadoEn = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        await Notificar(turno);
         return Ok(new { turno.Id, turno.Codigo, Paciente = turno.Paciente.Nombre, turno.Estado });
     }
 
@@ -103,6 +115,7 @@ public class TurnosController(IAppDbContext db) : ControllerBase
             }
         }
         await db.SaveChangesAsync(ct);
+        await Notificar(turno);
         return Ok(new { turno.Id, turno.Codigo, turno.Estado });
     }
 }
