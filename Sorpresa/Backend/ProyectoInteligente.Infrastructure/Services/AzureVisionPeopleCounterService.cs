@@ -28,7 +28,7 @@ public class AzureVisionPeopleCounterService : IPeopleCounterService
 
         var result = await _client.AnalyzeAsync(
             BinaryData.FromStream(image),
-            VisualFeatures.People | VisualFeatures.Caption,
+            VisualFeatures.People,
             cancellationToken: cancellationToken);
 
         var people = result.Value.People.Values
