@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ProyectoInteligente.Application.Common.Interfaces;
 using ProyectoInteligente.Application.DTOs;
+using ProyectoInteligente.Application.Interfaces;
 using ProyectoInteligente.Domain.Entities;
 using ProyectoInteligente.Domain.Enums;
 
@@ -27,7 +28,8 @@ public class DeviceController(IAppDbContext db, IConfiguration config) : Control
         if (!KeyOk()) return Unauthorized();
 
         var tag = await db.TagsRfid.FirstOrDefaultAsync(t => t.Uid == req.UidLeido, ct);
-        var usuarioId = tag?.UsuarioId;
+        var usuarioId = tag?.UsuarioId ?? await db.Usuarios
+            .Where(u => u.Activo && u.Correo == req.UidLeido).Select(u => (int?)u.Id).FirstOrDefaultAsync(ct);
 
         var acceso = new Acceso
         {
@@ -101,5 +103,49 @@ public class DeviceController(IAppDbContext db, IConfiguration config) : Control
 
         await db.SaveChangesAsync(ct);
         return Ok();
+    }
+
+    [HttpGet("users")]
+    public async Task<IActionResult> Users(CancellationToken ct)
+    {
+        if (!KeyOk()) return Unauthorized();
+        return Ok(await db.Usuarios.AsNoTracking().Where(u => u.Activo)
+            .Select(u => new { u.Id, u.Nombre, u.Correo, Rol = u.Rol.Nombre }).ToListAsync(ct));
+    }
+
+    [HttpGet("queue")]
+    public async Task<IActionResult> Queue(CancellationToken ct)
+    {
+        if (!KeyOk()) return Unauthorized();
+        return Ok(await db.Turnos.AsNoTracking().Where(t => t.Estado != EstadoTurno.Finalizado)
+            .OrderBy(t => t.LlegadaEn)
+            .Select(t => new { t.Codigo, Paciente = t.Paciente.Nombre, Consultorio = t.Consultorio.Nombre, t.Estado })
+            .ToListAsync(ct));
+    }
+
+    [HttpPost("occupancy/image")]
+    [Consumes("multipart/form-data")]
+    public async Task<IActionResult> OccupancyImage(IFormFile image, [FromServices] IPeopleCounterService vision, [FromServices] IBlobStorageService blobs, CancellationToken ct)
+    {
+        if (!KeyOk()) return Unauthorized();
+        if (image == null || image.Length == 0) return BadRequest("Debes enviar una imagen.");
+        if (image.Length > 20 * 1024 * 1024) return BadRequest("La imagen supera los 20 MB.");
+
+        await using var stream = image.OpenReadStream();
+        var resultado = await vision.CountAsync(stream, ct);
+        var personas = resultado.TotalPeople;
+
+        await using var copia = image.OpenReadStream();
+        var blobName = await blobs.UploadAsync(copia, image.ContentType, "sala", ct);
+
+        db.OcupacionesSala.Add(new OcupacionSala { Personas = personas, FotoUrl = blobName });
+
+        var valor = await db.Configuraciones.Where(c => c.Clave == "capacidad_sala").Select(c => c.Valor).FirstOrDefaultAsync(ct);
+        if (int.TryParse(valor, out var capacidad) && personas >= capacidad
+            && !await db.Alertas.AnyAsync(a => a.Tipo == TipoAlerta.SalaLlena && !a.Leida, ct))
+            db.Alertas.Add(new Alerta { Tipo = TipoAlerta.SalaLlena, Mensaje = $"Sala llena: {personas} personas (capacidad {capacidad})" });
+
+        await db.SaveChangesAsync(ct);
+        return Ok(new { personas });
     }
 }

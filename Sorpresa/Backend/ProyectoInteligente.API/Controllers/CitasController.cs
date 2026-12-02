@@ -22,6 +22,19 @@ public class CitasController(IAppDbContext db) : ControllerBase
         Ok(await db.Doctores.AsNoTracking().Where(d => d.Usuario.Activo)
             .Select(d => new { Id = d.UsuarioId, d.Usuario.Nombre, d.Especialidad, d.ConsultorioId }).ToListAsync(ct));
 
+    [HttpGet("schedule/occupied")]
+    public async Task<IActionResult> Occupied([FromQuery] int doctorId, CancellationToken ct)
+    {
+        var since = DateTime.UtcNow.AddMinutes(-SlotMinutes);
+        var until = DateTime.UtcNow.AddDays(14);
+        var times = await db.Citas.AsNoTracking()
+            .Where(c => c.DoctorId == doctorId && c.Estado == EstadoCita.Agendada && c.FechaHora >= since && c.FechaHora <= until)
+            .OrderBy(c => c.FechaHora)
+            .Select(c => c.FechaHora)
+            .ToListAsync(ct);
+        return Ok(times);
+    }
+
     [Authorize(Roles = "paciente")]
     [HttpPost("citas")]
     public async Task<IActionResult> Create(CreateCitaRequest req, CancellationToken ct)
