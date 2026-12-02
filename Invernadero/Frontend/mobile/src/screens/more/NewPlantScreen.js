@@ -1,7 +1,7 @@
 /**
  * Pantalla 11: Nueva planta (dentro de Más).
- * Formulario con foto (cámara o galería), nombre, especie y dispositivo
- * asociado. Valida los campos y regresa a Plantas y dispositivos al guardar.
+ * Formulario con foto (cámara o galería), nombre y especie. Valida los
+ * campos y regresa a Plantas y dispositivos al guardar.
  */
 import React, { useState } from 'react';
 import {
@@ -28,29 +28,26 @@ import {
 import { colors, radii, shadows, spacing, typography } from '../../theme';
 
 export default function NewPlantScreen({ navigation }) {
-  const { dispositivo, crearPlanta, mostrarToast } = useApp();
+  const { crearPlanta, mostrarToast } = useApp();
 
   const [nombre, setNombre] = useState('');
   const [especie, setEspecie] = useState('');
-  const [dispositivoId, setDispositivoId] = useState(null);
   const [foto, setFoto] = useState(null); // URI de la foto seleccionada
   const [visitados, setVisitados] = useState({});
   const [guardando, setGuardando] = useState(false);
   const [selectorFoto, setSelectorFoto] = useState(false);
-  const [selectorDispositivo, setSelectorDispositivo] = useState(false);
   const [confirmarSalida, setConfirmarSalida] = useState(false);
 
-  /** Validaciones en vivo (nombre y especie obligatorios, dispositivo requerido). */
+  /** Validaciones en vivo (nombre y especie obligatorios). */
   const validaciones = {
     nombre: !nombre.trim() ? 'Ingresa el nombre de la planta.' : null,
     especie: !especie.trim() ? 'Ingresa el tipo o especie.' : null,
-    dispositivo: !dispositivoId ? 'Selecciona un dispositivo.' : null,
   };
-  const formularioValido = !validaciones.nombre && !validaciones.especie && !validaciones.dispositivo;
+  const formularioValido = !validaciones.nombre && !validaciones.especie;
   const errorDe = (campo) => (visitados[campo] ? validaciones[campo] : null);
 
   /** Hay cambios sin guardar si se tocó cualquier campo o se agregó foto. */
-  const hayCambios = !!(nombre || especie || dispositivoId || foto);
+  const hayCambios = !!(nombre || especie || foto);
 
   /** Cámara del teléfono. */
   const tomarFoto = async () => {
@@ -101,7 +98,6 @@ export default function NewPlantScreen({ navigation }) {
       await crearPlanta({
         nombre: nombre.trim(),
         especie: especie.trim(),
-        dispositivoId,
       });
       mostrarToast('exito', 'Planta creada correctamente.');
       navigation.goBack();
@@ -174,34 +170,6 @@ export default function NewPlantScreen({ navigation }) {
             error={errorDe('especie')}
           />
 
-          {/* Selector desplegable de dispositivo */}
-          <View style={styles.campoDispositivo}>
-            <Text style={styles.etiqueta}>Dispositivo asociado</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setSelectorDispositivo(true)}
-              style={[
-                styles.selector,
-                { borderColor: errorDe('dispositivo') ? colors.danger : colors.border },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.selectorTexto,
-                  !dispositivoId && styles.selectorPlaceholder,
-                ]}
-              >
-                {dispositivoId && dispositivo
-                  ? `${dispositivo.nombre} · ${dispositivo.identificador}`
-                  : 'Selecciona un dispositivo'}
-              </Text>
-              <Feather name="chevron-down" size={18} color={colors.textSecondary} />
-            </Pressable>
-            {errorDe('dispositivo') ? (
-              <Text style={styles.error}>{errorDe('dispositivo')}</Text>
-            ) : null}
-          </View>
-
           <PrimaryButton
             label="Guardar planta"
             onPress={guardar}
@@ -238,41 +206,6 @@ export default function NewPlantScreen({ navigation }) {
               <Feather name="image" size={18} color={colors.primary} />
               <Text style={styles.opcionTexto}>Elegir de la galería</Text>
             </Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      {/* Selector de dispositivo (lista de dispositivos registrados) */}
-      <Modal
-        visible={selectorDispositivo}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSelectorDispositivo(false)}
-      >
-        <Pressable style={styles.overlay} onPress={() => setSelectorDispositivo(false)}>
-          <Pressable style={styles.hoja} onPress={() => {}}>
-            <Text style={styles.hojaTitulo}>Dispositivo asociado</Text>
-            {dispositivo ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setDispositivoId(dispositivo.id);
-                  setSelectorDispositivo(false);
-                }}
-                style={({ pressed }) => [styles.opcion, pressed && styles.pulsado]}
-              >
-                <Feather name="cpu" size={18} color={colors.primary} />
-                <View style={styles.opcionTextos}>
-                  <Text style={styles.opcionTexto}>{dispositivo.nombre}</Text>
-                  <Text style={styles.opcionDetalle}>{dispositivo.identificador}</Text>
-                </View>
-                {dispositivoId === dispositivo.id ? (
-                  <Feather name="check" size={18} color={colors.primary} />
-                ) : null}
-              </Pressable>
-            ) : (
-              <Text style={styles.opcionDetalle}>No hay dispositivos registrados.</Text>
-            )}
           </Pressable>
         </Pressable>
       </Modal>
@@ -346,38 +279,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  etiqueta: {
-    ...typography.captionBold,
-    color: colors.textSecondary,
-    marginBottom: spacing.sm,
-  },
-  campoDispositivo: {
-    gap: 0,
-  },
-  selector: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    paddingHorizontal: spacing.lg,
-    minHeight: 52,
-    gap: spacing.sm,
-  },
-  selectorTexto: {
-    ...typography.body,
-    color: colors.textPrimary,
-    flex: 1,
-  },
-  selectorPlaceholder: {
-    color: colors.textTertiary,
-  },
-  error: {
-    ...typography.caption,
-    color: colors.danger,
-    marginTop: spacing.sm,
-  },
   botonGuardar: {
     marginTop: spacing.sm,
   },
@@ -407,16 +308,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.divider,
   },
-  opcionTextos: {
-    flex: 1,
-    gap: 2,
-  },
   opcionTexto: {
     ...typography.body,
     color: colors.textPrimary,
-  },
-  opcionDetalle: {
-    ...typography.caption,
-    color: colors.textSecondary,
   },
 });

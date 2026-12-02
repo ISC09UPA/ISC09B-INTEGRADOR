@@ -8,4 +8,4 @@
  *
  * El backend corre en http://localhost:5010 (ver Backend/.../Properties/launchSettings.json).
  */
-export const API_BASE_URL = 'http://192.168.1.101:5010';
+export const API_BASE_URL = 'http://localhost:5010';
