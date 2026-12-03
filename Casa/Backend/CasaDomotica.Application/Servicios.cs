@@ -19,6 +19,7 @@ public interface IAlmacenFotos
     bool Configurado { get; }
     Task<string?> SubirAsync(byte[] foto, string resultado, string zona, string etiqueta, double probabilidad, CancellationToken ct = default);
     Task<IReadOnlyList<FotoDto>> ListarAsync(int max, CancellationToken ct = default);
+    Task<bool> BorrarAsync(string nombre, CancellationToken ct = default);
     Task<(bool Ok, string Mensaje)> ProbarAsync(CancellationToken ct = default);
 }
 

@@ -4,8 +4,10 @@ import { ActivityIndicator, Image, Modal, Pressable, Text, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Burbuja, Card, Label, Screen, Seccion, Titulo } from '@/components/ui';
+import { mensajeDe } from '@/lib/api';
 import { useCasa } from '@/lib/casa';
-import { fotoCercana, useFotos } from '@/lib/fotos';
+import { confirmar } from '@/lib/confirmar';
+import { borrarFoto, fotoCercana, useFotos } from '@/lib/fotos';
 import { diaTitulo, hace, horaCorta, parseHora, tipoDe, zonaDe } from '@/lib/format';
 import { colors, t } from '@/lib/theme';
 import { Foto, Registro } from '@/lib/types';
@@ -23,6 +25,26 @@ export default function Actividad() {
   const { fotos, cargando, error, recargar } = useFotos(60);
   const [vista, setVista] = useState<'linea' | 'fotos'>('linea');
   const [abierta, setAbierta] = useState<Foto | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  function borrar(f: Foto) {
+    confirmar({
+      titulo: 'Borrar foto',
+      mensaje: 'Se eliminará de Azure Blob Storage y no se puede recuperar.',
+      confirmarTexto: 'Borrar',
+      destructivo: true,
+      onConfirmar: async () => {
+        try {
+          await borrarFoto(f.nombre);
+          setAbierta(null);
+          setAviso(null);
+          await recargar();
+        } catch (e) {
+          setAviso(mensajeDe(e));
+        }
+      },
+    });
+  }
 
   const dias = useMemo(() => {
     const items: Item[] = [
@@ -52,6 +74,8 @@ export default function Actividad() {
           </Pressable>
         ))}
       </View>
+
+      {aviso ? <Text style={[t.mute, { color: colors.red, marginBottom: 12 }]}>{aviso}</Text> : null}
 
       {vista === 'linea' ? (
         dias.length === 0 ? (
@@ -109,7 +133,7 @@ export default function Actividad() {
         </View>
       )}
 
-      <FotoModal foto={abierta} onCerrar={() => setAbierta(null)} />
+      <FotoModal foto={abierta} onCerrar={() => setAbierta(null)} onBorrar={borrar} />
     </Screen>
   );
 }
@@ -123,7 +147,7 @@ function Vacio({ texto }: { texto: string }) {
   );
 }
 
-function FotoModal({ foto, onCerrar }: { foto: Foto | null; onCerrar: () => void }) {
+function FotoModal({ foto, onCerrar, onBorrar }: { foto: Foto | null; onCerrar: () => void; onBorrar: (f: Foto) => void }) {
   const insets = useSafeAreaInsets();
   if (!foto) return null;
   const ok = foto.resultado === 'autorizado';
@@ -136,6 +160,13 @@ function FotoModal({ foto, onCerrar }: { foto: Foto | null; onCerrar: () => void
           <Text style={t.h2}>{ok ? foto.etiqueta : 'Rostro no reconocido'}</Text>
           <Text style={t.mute}>{foto.zona} · {horaCorta(foto.hora)} · {diaTitulo(foto.hora)}</Text>
         </View>
+        <Pressable
+          onPress={() => onBorrar(foto)}
+          style={{ marginTop: 24, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 22, height: 48, borderRadius: 16, borderWidth: 1, borderColor: colors.redLine, backgroundColor: colors.redBg }}
+        >
+          <Ionicons name="trash-outline" size={20} color={colors.red} />
+          <Text style={{ color: colors.red, fontWeight: '800', fontSize: 14 }}>Borrar foto</Text>
+        </Pressable>
       </Pressable>
     </Modal>
   );

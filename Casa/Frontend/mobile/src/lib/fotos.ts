@@ -36,6 +36,11 @@ export function fotoCercana(fotos: Foto[], hora: string, seg = 25): Foto | undef
   return fotos.find((f) => Math.abs(parseHora(f.hora).getTime() - t) <= seg * 1000);
 }
 
+/** Borra una foto del contenedor de Azure Blob Storage. */
+export async function borrarFoto(nombre: string) {
+  await api.del(`/api/fotos?nombre=${encodeURIComponent(nombre)}`);
+}
+
 export function useServicios() {
   const [estado, setEstado] = useState<EstadoServicios | null>(null);
   const recargar = useCallback(async () => {

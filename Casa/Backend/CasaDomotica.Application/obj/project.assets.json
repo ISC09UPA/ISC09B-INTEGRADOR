@@ -27,23 +27,23 @@
     ]
   },
   "packageFolders": {
-    "C:\\Users\\paola\\.nuget\\packages\\": {},
+    "C:\\Users\\Jurgen Reyes\\.nuget\\packages\\": {},
     "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\paola\\Downloads\\ISC09B-INTEGRADOR\\Casa\\Backend\\CasaDomotica.Application\\CasaDomotica.Application.csproj",
+      "projectUniqueName": "C:\\Users\\Jurgen Reyes\\Downloads\\CasaRevision\\Casa\\Backend\\CasaDomotica.Application\\CasaDomotica.Application.csproj",
       "projectName": "CasaDomotica.Application",
-      "projectPath": "C:\\Users\\paola\\Downloads\\ISC09B-INTEGRADOR\\Casa\\Backend\\CasaDomotica.Application\\CasaDomotica.Application.csproj",
-      "packagesPath": "C:\\Users\\paola\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\paola\\Downloads\\ISC09B-INTEGRADOR\\Casa\\Backend\\CasaDomotica.Application\\obj\\",
+      "projectPath": "C:\\Users\\Jurgen Reyes\\Downloads\\CasaRevision\\Casa\\Backend\\CasaDomotica.Application\\CasaDomotica.Application.csproj",
+      "packagesPath": "C:\\Users\\Jurgen Reyes\\.nuget\\packages\\",
+      "outputPath": "C:\\Users\\Jurgen Reyes\\Downloads\\CasaRevision\\Casa\\Backend\\CasaDomotica.Application\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
       ],
       "configFilePaths": [
-        "C:\\Users\\paola\\AppData\\Roaming\\NuGet\\NuGet.Config",
+        "C:\\Users\\Jurgen Reyes\\AppData\\Roaming\\NuGet\\NuGet.Config",
         "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
         "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
       ],
@@ -52,7 +52,6 @@
       ],
       "sources": {
         "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {},
-        "C:\\Program Files\\dotnet\\library-packs": {},
         "https://api.nuget.org/v3/index.json": {}
       },
       "frameworks": {
@@ -60,8 +59,8 @@
           "framework": "net10.0",
           "targetAlias": "net10.0",
           "projectReferences": {
-            "C:\\Users\\paola\\Downloads\\ISC09B-INTEGRADOR\\Casa\\Backend\\CasaDomotica.Domain\\CasaDomotica.Domain.csproj": {
-              "projectPath": "C:\\Users\\paola\\Downloads\\ISC09B-INTEGRADOR\\Casa\\Backend\\CasaDomotica.Domain\\CasaDomotica.Domain.csproj"
+            "C:\\Users\\Jurgen Reyes\\Downloads\\CasaRevision\\Casa\\Backend\\CasaDomotica.Domain\\CasaDomotica.Domain.csproj": {
+              "projectPath": "C:\\Users\\Jurgen Reyes\\Downloads\\CasaRevision\\Casa\\Backend\\CasaDomotica.Domain\\CasaDomotica.Domain.csproj"
             }
           }
         }

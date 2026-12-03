@@ -127,6 +127,18 @@ public sealed class BlobFotosService : IAlmacenFotos
         return resultado.Take(max).ToList();
     }
 
+    public async Task<bool> BorrarAsync(string nombre, CancellationToken ct = default)
+    {
+        if (!Configurado)
+        {
+            return false;
+        }
+
+        var contenedor = await ContenedorAsync(ct);
+        var respuesta = await contenedor.DeleteBlobIfExistsAsync(nombre, cancellationToken: ct);
+        return respuesta.Value;
+    }
+
     private static FotoDto? ConvertirAFoto(BlobContainerClient contenedor, string ruta, DateTime fecha)
     {
         // 01-34-22_autorizado_puerta_Paola
