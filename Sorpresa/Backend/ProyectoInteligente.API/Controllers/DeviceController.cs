@@ -24,6 +24,34 @@ public class DeviceController(IAppDbContext db, IConfiguration config, IHubConte
                CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(sent));
     }
 
+    // late = the patient has appointments around now and every one of them is past the tolerance
+    private async Task<(bool Tarde, Cita? Cita)> EvaluarCita(int pacienteId, DateTime ahora, CancellationToken ct)
+    {
+        var activo = await db.Turnos.AnyAsync(t => t.PacienteId == pacienteId && t.Estado != EstadoTurno.Finalizado, ct);
+        if (activo) return (false, null);
+
+        var tolerancia = config.GetValue("Citas:ToleranciaMin", 15);
+        var citas = await db.Citas
+            .Where(c => c.PacienteId == pacienteId && c.Estado == EstadoCita.Agendada
+                && c.FechaHora >= ahora.AddHours(-2) && c.FechaHora <= ahora.AddHours(4))
+            .OrderBy(c => c.FechaHora).ToListAsync(ct);
+        var vigente = citas.FirstOrDefault(c => ahora <= c.FechaHora.AddMinutes(tolerancia));
+        return (citas.Count > 0 && vigente == null, vigente);
+    }
+
+    // the Pi asks this before opening the door
+    [HttpGet("late")]
+    public async Task<IActionResult> Late([FromQuery] string correo, CancellationToken ct)
+    {
+        if (!KeyOk()) return Unauthorized();
+        var uid = await db.Usuarios.Where(u => u.Activo && u.Correo == correo)
+            .Select(u => (int?)u.Id).FirstOrDefaultAsync(ct);
+        if (uid is not int pid) return Ok(new { tarde = false });
+
+        var (tarde, _) = await EvaluarCita(pid, DateTime.UtcNow, ct);
+        return Ok(new { tarde });
+    }
+
     [HttpPost("scan")]
     public async Task<IActionResult> Scan(ScanRequest req, CancellationToken ct)
     {
@@ -38,17 +66,12 @@ public class DeviceController(IAppDbContext db, IConfiguration config, IHubConte
         var motivo = req.Motivo;
         Cita? cita = null;
 
-        // a patient with an appointment around now is late only if every one of them is past the tolerance
-        if (resultado == ResultadoAcceso.Concedido && usuarioId is int pid
-            && !await db.Turnos.AnyAsync(t => t.PacienteId == pid && t.Estado != EstadoTurno.Finalizado, ct))
+        // safety net: also covers scans that were queued while the Pi was offline
+        if (resultado == ResultadoAcceso.Concedido && usuarioId is int pid)
         {
-            var tolerancia = config.GetValue("Citas:ToleranciaMin", 15);
-            var citas = await db.Citas
-                .Where(c => c.PacienteId == pid && c.Estado == EstadoCita.Agendada
-                    && c.FechaHora >= creado.AddHours(-2) && c.FechaHora <= creado.AddHours(4))
-                .OrderBy(c => c.FechaHora).ToListAsync(ct);
-            cita = citas.FirstOrDefault(c => creado <= c.FechaHora.AddMinutes(tolerancia));
-            if (citas.Count > 0 && cita == null)
+            var (tarde, vigente) = await EvaluarCita(pid, creado, ct);
+            cita = vigente;
+            if (tarde)
             {
                 resultado = ResultadoAcceso.Denegado;
                 motivo = "Llegada tarde";
