@@ -33,30 +33,52 @@ public class DeviceController(IAppDbContext db, IConfiguration config, IHubConte
         var usuarioId = tag?.UsuarioId ?? await db.Usuarios
             .Where(u => u.Activo && u.Correo == req.UidLeido).Select(u => (int?)u.Id).FirstOrDefaultAsync(ct);
 
+        var creado = req.CreadoEn?.ToUniversalTime() ?? DateTime.UtcNow;
+        var resultado = req.Resultado;
+        var motivo = req.Motivo;
+        Cita? cita = null;
+
+        // a patient with an appointment around now is late only if every one of them is past the tolerance
+        if (resultado == ResultadoAcceso.Concedido && usuarioId is int pid
+            && !await db.Turnos.AnyAsync(t => t.PacienteId == pid && t.Estado != EstadoTurno.Finalizado, ct))
+        {
+            var tolerancia = config.GetValue("Citas:ToleranciaMin", 15);
+            var citas = await db.Citas
+                .Where(c => c.PacienteId == pid && c.Estado == EstadoCita.Agendada
+                    && c.FechaHora >= creado.AddHours(-2) && c.FechaHora <= creado.AddHours(4))
+                .OrderBy(c => c.FechaHora).ToListAsync(ct);
+            cita = citas.FirstOrDefault(c => creado <= c.FechaHora.AddMinutes(tolerancia));
+            if (citas.Count > 0 && cita == null)
+            {
+                resultado = ResultadoAcceso.Denegado;
+                motivo = "Llegada tarde";
+            }
+        }
+
         var acceso = new Acceso
         {
             TagId = tag?.Id,
             UsuarioId = usuarioId,
             UidLeido = req.UidLeido,
             Presencia = req.Presencia,
-            Resultado = req.Resultado,
-            Motivo = req.Motivo,
-            CreadoEn = req.CreadoEn?.ToUniversalTime() ?? DateTime.UtcNow,
+            Resultado = resultado,
+            Motivo = motivo,
+            CreadoEn = creado,
             Sincronizado = true
         };
         db.Accesos.Add(acceso);
 
-        if (req.Resultado == ResultadoAcceso.Denegado)
+        if (resultado == ResultadoAcceso.Denegado)
             db.Alertas.Add(new Alerta
             {
                 Tipo = TipoAlerta.AccesoDenegado,
-                Mensaje = $"Acceso denegado: {req.UidLeido} ({req.Motivo})",
+                Mensaje = $"Acceso denegado: {req.UidLeido} ({motivo})",
                 Acceso = acceso,
                 CreadoEn = acceso.CreadoEn
             });
 
         string? codigo = null;
-        if (req.Resultado == ResultadoAcceso.Concedido && usuarioId is int pacienteId)
+        if (resultado == ResultadoAcceso.Concedido && usuarioId is int pacienteId)
         {
             var esPaciente = await db.Usuarios.AnyAsync(u => u.Id == pacienteId && u.Rol.Nombre == "paciente", ct);
             if (esPaciente)
@@ -64,13 +86,6 @@ public class DeviceController(IAppDbContext db, IConfiguration config, IHubConte
                 var turno = await db.Turnos.FirstOrDefaultAsync(t => t.PacienteId == pacienteId && t.Estado != EstadoTurno.Finalizado, ct);
                 if (turno == null)
                 {
-                    var desde = acceso.CreadoEn.AddHours(-2);
-                    var hasta = acceso.CreadoEn.AddHours(4);
-                    var cita = await db.Citas
-                        .Where(c => c.PacienteId == pacienteId && c.Estado == EstadoCita.Agendada
-                            && c.FechaHora >= desde && c.FechaHora <= hasta)
-                        .OrderBy(c => c.FechaHora).FirstOrDefaultAsync(ct);
-
                     turno = new Turno
                     {
                         Codigo = "",
@@ -89,9 +104,16 @@ public class DeviceController(IAppDbContext db, IConfiguration config, IHubConte
 
         await db.SaveChangesAsync(ct);
         if (codigo != null) await hub.ColaActualizada();
-        if (req.Resultado == ResultadoAcceso.Denegado)
-            await hub.Clients.Group("admin").SendAsync("alerta", new { tipo = "AccesoDenegado", mensaje = $"Acceso denegado: {req.UidLeido} ({req.Motivo})" });
-        return Ok(new { acceso.Id, turno = codigo });
+        if (resultado == ResultadoAcceso.Denegado)
+            await hub.Clients.Group("admin").SendAsync("alerta", new { tipo = "AccesoDenegado", mensaje = $"Acceso denegado: {req.UidLeido} ({motivo})" });
+
+        return Ok(new
+        {
+            acceso.Id,
+            turno = codigo,
+            resultado = resultado.ToString(),
+            mensaje = resultado == ResultadoAcceso.Denegado ? $"Acceso denegado: {motivo}" : "Acceso concedido"
+        });
     }
 
     [HttpPost("occupancy")]
