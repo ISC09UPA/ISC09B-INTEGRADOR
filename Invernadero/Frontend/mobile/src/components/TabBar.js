@@ -9,13 +9,17 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, shadows, spacing, typography } from '../theme';
 
-/** Iconos de cada pestaña (estilo de línea). */
+/**
+ * Iconos de cada pestaña (estilo de línea).
+ * `familia` es el nombre (string) del set, no el componente: las claves de
+ * `FAMILIAS` son strings, y usar el componente como clave no resuelve.
+ */
 const ICONOS = {
-  Inicio: { familia: Feather, nombre: 'home' },
-  Planta: { familia: Ionicons, nombre: 'leaf-outline' },
-  Riego: { familia: Feather, nombre: 'droplet' },
-  Historial: { familia: Feather, nombre: 'bar-chart-2' },
-  Más: { familia: Feather, nombre: 'menu' },
+  Inicio: { familia: 'Feather', nombre: 'home' },
+  Planta: { familia: 'Ionicons', nombre: 'leaf-outline' },
+  Riego: { familia: 'Feather', nombre: 'droplet' },
+  Historial: { familia: 'Feather', nombre: 'bar-chart-2' },
+  Más: { familia: 'Feather', nombre: 'menu' },
 };
 
 const FAMILIAS = { Feather, Ionicons };
@@ -28,7 +32,7 @@ export default function TabBar({ state, descriptors, navigation }) {
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key];
         const activa = state.index === index;
-        const icono = ICONOS[route.name] ?? { familia: Feather, nombre: 'circle' };
+        const icono = ICONOS[route.name] ?? { familia: 'Feather', nombre: 'circle' };
         const Familia = FAMILIAS[icono.familia] ?? Feather;
 
         const onPress = () => {
@@ -39,7 +43,10 @@ export default function TabBar({ state, descriptors, navigation }) {
             canPreventDefault: true,
           });
           if (!activa && !evento.defaultPrevented) {
-            navigation.navigate(route.name, route.params);
+            // Sin `route.params`: evita reutilizar parámetros viejos de pantallas
+            // anidadas (p. ej. { screen: 'PlantasDispositivos' }), que harían que
+            // la pestaña abriera directo en una subpantalla en vez del menú raíz.
+            navigation.navigate(route.name);
           }
         };
 

@@ -22,7 +22,7 @@ public sealed class PlantsController : ControllerBase
 
         var plantas = macetas.Select((m, i) => new PlantaDto(
             $"p{m.id_Maceta}",
-            m.Planta?.nombre ?? m.etiqueta,
+            m.etiqueta,
             m.Planta?.nombre ?? m.etiqueta,
             m.Cultivo?.nombre ?? "Invernadero principal",
             true,
@@ -38,9 +38,14 @@ public sealed class PlantsController : ControllerBase
         var especie = await _context.Especies.FirstOrDefaultAsync(e => e.nombre == request.Especie, ct)
             ?? await CrearEspecieAsync(request.Especie, ct);
 
+        // El cultivo no puede hardcodearse (id_Cultivo es IDENTITY y puede no
+        // existir la fila 1): se busca el cultivo por defecto o se crea.
+        var cultivo = await _context.Cultivos.FirstOrDefaultAsync(c => c.nombre == CULTIVO_DEFECTO, ct)
+            ?? await CrearCultivoAsync(CULTIVO_DEFECTO, ct);
+
         var maceta = new Maceta
         {
-            id_Cultivo = 1,
+            id_Cultivo = cultivo.id_Cultivo,
             id_Planta = especie.id_Planta,
             etiqueta = request.Nombre,
             Fecha_Siembra = DateTime.Now
@@ -52,7 +57,7 @@ public sealed class PlantsController : ControllerBase
             $"p{maceta.id_Maceta}",
             request.Nombre,
             request.Especie,
-            "Invernadero principal",
+            CULTIVO_DEFECTO,
             true,
             request.DispositivoId,
             "#5E9B47"));
@@ -76,6 +81,21 @@ public sealed class PlantsController : ControllerBase
         _context.Especies.Add(especie);
         await _context.SaveChangesAsync(ct);
         return especie;
+    }
+
+    private const string CULTIVO_DEFECTO = "Invernadero principal";
+
+    private async Task<Cultivo> CrearCultivoAsync(string nombre, CancellationToken ct)
+    {
+        var cultivo = new Cultivo
+        {
+            nombre = nombre,
+            humedad_Min = 30,
+            humedad_Max = 70,
+        };
+        _context.Cultivos.Add(cultivo);
+        await _context.SaveChangesAsync(ct);
+        return cultivo;
     }
 }
 

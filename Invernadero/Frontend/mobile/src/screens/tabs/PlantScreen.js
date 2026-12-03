@@ -21,7 +21,6 @@ import { useApp } from '../../context/AppContext';
 import {
   Card,
   ScreenHeader,
-  SecondaryButton,
   SectionHeader,
   Skeleton,
   StatusChip,
@@ -46,27 +45,13 @@ const FILAS_LECTURAS = [
 ];
 
 export default function PlantScreen({ navigation }) {
-  const { plantaActiva, lecturas, lecturasCargando, galeria, agregarFoto, mostrarToast } = useApp();
+  const { plantaActiva, lecturas, lecturasCargando, galeria } = useApp();
 
-  const [tomandoFoto, setTomandoFoto] = useState(false);
   const [fotoVisible, setFotoVisible] = useState(false);
 
   const planta = plantaActiva;
   const foto = galeria.fotoPlanta;
   const estadoGlobal = lecturas ? estadoPlanta(lecturas) : null;
-
-  /** Solicita una foto nueva (cámara del invernadero o del teléfono). */
-  const tomarFoto = async () => {
-    setTomandoFoto(true);
-    try {
-      await agregarFoto();
-      mostrarToast('exito', 'Foto capturada y agregada a la galería.');
-    } catch (error) {
-      mostrarToast('error', error.message);
-    } finally {
-      setTomandoFoto(false);
-    }
-  };
 
   // Sugerido: la cuadrícula abre «Plantas y dispositivos» para cambiar de planta.
   const abrirPlantas = () => navigation.navigate('Más', { screen: 'PlantasDispositivos' });
@@ -121,13 +106,6 @@ export default function PlantScreen({ navigation }) {
           </View>
         )}
 
-        <SecondaryButton
-          label="Tomar nueva foto"
-          icon="camera"
-          onPress={tomarFoto}
-          loading={tomandoFoto}
-        />
-
         {/* Condición actual con chip global */}
         <SectionHeader
           title="Condición actual"
@@ -170,29 +148,6 @@ export default function PlantScreen({ navigation }) {
         ) : (
           <Text style={styles.sinLecturas}>No hay lecturas disponibles.</Text>
         )}
-
-        {/* Estimación de crecimiento */}
-        <Card>
-          <View style={styles.filaTitulo}>
-            <Text style={styles.tituloTarjeta}>Estimación de crecimiento</Text>
-            <StatusChip label="Experimental" tone="warning" />
-          </View>
-
-          {lecturas ? (
-            // Con suficientes datos se muestra la estimación
-            <>
-              <Text style={styles.estimacionValor}>+3.2 cm</Text>
-              <Text style={styles.estimacionTexto}>en los próximos 7 días</Text>
-            </>
-          ) : null}
-
-          <View style={styles.nota}>
-            <Text style={styles.notaTexto}>
-              Estimación orientativa. Aún no hay suficientes datos históricos para una predicción
-              precisa.
-            </Text>
-          </View>
-        </Card>
       </ScrollView>
 
       {/* Visor de foto a pantalla completa (sugerido) */}
@@ -326,35 +281,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
     paddingVertical: spacing.lg,
-  },
-  filaTitulo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  tituloTarjeta: {
-    ...typography.section,
-    color: colors.textPrimary,
-  },
-  estimacionValor: {
-    ...typography.bigValue,
-    color: colors.textPrimary,
-    marginTop: spacing.md,
-  },
-  estimacionTexto: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  nota: {
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    marginTop: spacing.lg,
-  },
-  notaTexto: {
-    ...typography.caption,
-    color: colors.textSecondary,
   },
   visor: {
     flex: 1,

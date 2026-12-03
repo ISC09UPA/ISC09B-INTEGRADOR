@@ -33,15 +33,19 @@ function construirQuery(params) {
   return partes.length ? `?${partes.join('&')}` : '';
 }
 
-/** Extrae el mensaje legible de una respuesta de error. */
+/** Extrae un mensaje legible de una respuesta de error (y lo recorta). */
 function mensajeDeError(datos, status) {
-  if (typeof datos === 'string' && datos) return datos;
-  if (datos && typeof datos === 'object') {
-    if (datos.mensaje) return datos.mensaje;
-    if (datos.message) return datos.message;
-    if (datos.title) return datos.title;
+  let mensaje = null;
+  if (typeof datos === 'string' && datos) {
+    mensaje = datos;
+  } else if (datos && typeof datos === 'object') {
+    mensaje = datos.mensaje ?? datos.message ?? datos.title ?? null;
   }
-  return `Error ${status}`;
+  if (!mensaje) return `Error ${status}`;
+  // Las respuestas de error pueden ser muy largas (p. ej. páginas de
+  // excepción del backend); se recortan para que el toast siga siendo legible.
+  const LIMITE = 220;
+  return mensaje.length > LIMITE ? `${mensaje.slice(0, LIMITE)}…` : mensaje;
 }
 
 /**

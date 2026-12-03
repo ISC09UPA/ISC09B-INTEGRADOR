@@ -13,13 +13,18 @@ public sealed class RiegoRepository : IRiegoRepository
 
     public async Task<ConfiguracionRiego> ObtenerConfiguracionAsync(CancellationToken ct = default)
     {
-        var config = await _context.ConfiguracionRiego.FirstOrDefaultAsync(c => c.id_Configuracion == 1, ct);
+        // La tabla es de una sola fila (configuración global del riego):
+        // se busca sin filtrar por id para no depender del valor que genere
+        // el IDENTITY en cada base de datos.
+        var config = await _context.ConfiguracionRiego.FirstOrDefaultAsync(ct);
         if (config is not null)
             return config;
 
+        // Sin id explícito: la columna es IDENTITY y la BD genera el 1
+        // para la primera fila (enviar id=1 explícito provocaba el error
+        // «Cannot insert explicit value for identity column»).
         config = new ConfiguracionRiego
         {
-            id_Configuracion = 1,
             automatico = true,
             umbral = 45,
             umbralMin = 25,

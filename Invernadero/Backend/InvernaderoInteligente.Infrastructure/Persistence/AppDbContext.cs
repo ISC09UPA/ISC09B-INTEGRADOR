@@ -175,7 +175,10 @@ namespace InvernaderoInteligente.Infrastructure.Persistence
             {
                 entity.ToTable("ConfiguracionRiego");
                 entity.HasKey(c => c.id_Configuracion);
-                entity.Property(c => c.id_Configuracion).ValueGeneratedOnAdd();
+                // IDENTITY en la BD (tabla creada por DbInitializer y la migración):
+                // UseIdentityColumn evita que EF inserte valores explícitos del id
+                // (p. ej. id = 1) y choque con la columna identity.
+                entity.Property(c => c.id_Configuracion).UseIdentityColumn();
                 entity.Property(c => c.automatico).IsRequired();
                 entity.Property(c => c.umbral).IsRequired().HasColumnType("float");
                 entity.Property(c => c.umbralMin).IsRequired().HasColumnType("float");

@@ -20,7 +20,7 @@ export default function MainTabs() {
       <Tab.Screen name="Planta" component={PlantScreen} options={{ title: 'Planta' }} />
       <Tab.Screen name="Riego" component={WaterScreen} options={{ title: 'Riego' }} />
       <Tab.Screen name="Historial" component={HistoryScreen} options={{ title: 'Historial' }} />
-      <Tab.Screen name="Más" component={MoreStack} options={{ title: 'Más' }} />
+      <Tab.Screen name="Más" component={MoreStack} options={{ title: 'Más', popToTopOnBlur: true }} />
     </Tab.Navigator>
   );
 }

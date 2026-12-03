@@ -92,63 +92,77 @@ export function AppProvider({ children }) {
   }, []);
 
   /* --------------------- Carga inicial y sesión -------------------- */
-  /** Carga todos los datos iniciales tras iniciar sesión. */
+  /**
+   * Carga todos los datos iniciales tras iniciar sesión.
+   * Cada petición es independiente (Promise.allSettled): si un endpoint
+   * falla (p. ej. un servicio de Azure aún sin configurar), el resto se
+   * carga igual y los datos ya guardados en BD (plantas, galería…)
+   * permanecen en pantalla en lugar de descartarse todo el lote.
+   */
   const cargarDatosIniciales = useCallback(async () => {
     setState((prev) => ({ ...prev, lecturasCargando: true }));
-    try {
-      const [lecturas, riego, plantasData, alertas, galeria, perfil, preferencias, dispositivo, consumo, eventosRiego, notificaciones, actuadores] =
-        await Promise.all([
-          sensorsService.obtenerLecturas(),
-          wateringService.obtenerEstado(),
-          plantsService.listarPlantas(),
-          alertsService.listarAlertas(),
-          galleryService.listarFotos(),
-          profileService.obtenerPerfil(),
-          profileService.obtenerPreferencias(),
-          plantsService.obtenerDispositivo(),
-          wateringService.obtenerConsumo(),
-          wateringService.obtenerEventos(MES_MOCK),
-          profileService.obtenerNotificaciones(),
-          actuatorsService.obtenerActuadores(),
-        ]);
 
-      setState((prev) => ({
-        ...prev,
-        lecturas,
-        lecturasCargando: false,
-        lecturasError: null,
-        riego,
-        riegoCargando: false,
-        plantas: plantasData.plantas,
-        plantaActivaId: plantasData.plantaActivaId,
-        dispositivo,
-        alertas,
-        galeria,
-        galeriaCargando: false,
-        consumo,
-        eventosRiego,
-        mesEventos: MES_MOCK,
-        eventosRiegoCargando: false,
-        perfil,
-        preferencias,
-        notificaciones,
-        actuadores,
-        conectividad: {
-          ...prev.conectividad,
-          raspberryEnLinea: dispositivo.enLinea,
-          ultimaSincronizacion: new Date(),
-        },
-      }));
-    } catch (error) {
-      setState((prev) => ({
-        ...prev,
-        lecturasCargando: false,
-        riegoCargando: false,
-        galeriaCargando: false,
-        eventosRiegoCargando: false,
-        lecturasError: error.message,
-      }));
-      mostrarToast('error', 'No se pudieron cargar los datos. Desliza para reintentar.');
+    const nombres = [
+      'lecturas', 'riego', 'plantas', 'alertas', 'galeria', 'perfil',
+      'preferencias', 'dispositivo', 'consumo', 'eventosRiego',
+      'notificaciones', 'actuadores',
+    ];
+    const resultados = await Promise.allSettled([
+      sensorsService.obtenerLecturas(),
+      wateringService.obtenerEstado(),
+      plantsService.listarPlantas(),
+      alertsService.listarAlertas(),
+      galleryService.listarFotos(),
+      profileService.obtenerPerfil(),
+      profileService.obtenerPreferencias(),
+      plantsService.obtenerDispositivo(),
+      wateringService.obtenerConsumo(),
+      wateringService.obtenerEventos(MES_MOCK),
+      profileService.obtenerNotificaciones(),
+      actuatorsService.obtenerActuadores(),
+    ]);
+
+    const valor = (resultado) => (resultado.status === 'fulfilled' ? resultado.value : null);
+    const [
+      lecturas, riego, plantasData, alertas, galeria, perfil, preferencias,
+      dispositivo, consumo, eventosRiego, notificaciones, actuadores,
+    ] = resultados.map(valor);
+
+    const fallos = nombres.filter((_, i) => resultados[i].status === 'rejected');
+    if (fallos.length > 0) {
+      console.warn('Datos que no se pudieron cargar:', fallos);
+    }
+
+    setState((prev) => ({
+      ...prev,
+      lecturas: lecturas ?? prev.lecturas,
+      lecturasCargando: false,
+      lecturasError: fallos.length > 0 ? 'Algunos datos no se pudieron cargar.' : null,
+      riego: riego ?? prev.riego,
+      riegoCargando: false,
+      plantas: plantasData ? plantasData.plantas : prev.plantas,
+      plantaActivaId: plantasData ? plantasData.plantaActivaId : prev.plantaActivaId,
+      dispositivo: dispositivo ?? prev.dispositivo,
+      alertas: alertas ?? prev.alertas,
+      galeria: galeria ?? prev.galeria,
+      galeriaCargando: false,
+      consumo: consumo ?? prev.consumo,
+      eventosRiego: eventosRiego ?? prev.eventosRiego,
+      mesEventos: MES_MOCK,
+      eventosRiegoCargando: false,
+      perfil: perfil ?? prev.perfil,
+      preferencias: preferencias ?? prev.preferencias,
+      notificaciones: notificaciones ?? prev.notificaciones,
+      actuadores: actuadores ?? prev.actuadores,
+      conectividad: {
+        ...prev.conectividad,
+        raspberryEnLinea: dispositivo ? dispositivo.enLinea : prev.conectividad.raspberryEnLinea,
+        ultimaSincronizacion: new Date(),
+      },
+    }));
+
+    if (fallos.length > 0) {
+      mostrarToast('info', 'Algunos datos no se pudieron cargar; el resto sigue disponible.');
     }
   }, [mostrarToast]);
 

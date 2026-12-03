@@ -24,7 +24,6 @@ export default function MoreScreen({ navigation }) {
     galeria,
     plantas,
     eventosRiego,
-    perfil,
     modoSinConexion,
   } = useApp();
 
@@ -65,7 +64,7 @@ export default function MoreScreen({ navigation }) {
       clave: 'Perfil',
       icono: 'user',
       titulo: 'Perfil y ajustes',
-      subtitulo: perfil?.rol ?? 'Administrador',
+      subtitulo: 'Nombre, correo y ajustes',
     },
   ];
 
