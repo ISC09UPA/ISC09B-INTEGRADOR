@@ -39,6 +39,14 @@ public class DeviceController(IAppDbContext db, IConfiguration config, IHubConte
         return (citas.Count > 0 && vigente == null, vigente);
     }
 
+    // the scan text can be a tag uid, an email, or "APP-<user id>" from the phone app
+    private async Task<int?> BuscarUsuarioId(string uid, CancellationToken ct)
+    {
+        if (uid.StartsWith("APP-", StringComparison.OrdinalIgnoreCase) && int.TryParse(uid[4..], out var id))
+            return await db.Usuarios.Where(u => u.Activo && u.Id == id).Select(u => (int?)u.Id).FirstOrDefaultAsync(ct);
+        return await db.Usuarios.Where(u => u.Activo && u.Correo == uid).Select(u => (int?)u.Id).FirstOrDefaultAsync(ct);
+    }
+
     // the Pi asks this before opening the door
     [HttpGet("late")]
     public async Task<IActionResult> Late([FromQuery] string correo, CancellationToken ct)
@@ -58,8 +66,7 @@ public class DeviceController(IAppDbContext db, IConfiguration config, IHubConte
         if (!KeyOk()) return Unauthorized();
 
         var tag = await db.TagsRfid.FirstOrDefaultAsync(t => t.Uid == req.UidLeido, ct);
-        var usuarioId = tag?.UsuarioId ?? await db.Usuarios
-            .Where(u => u.Activo && u.Correo == req.UidLeido).Select(u => (int?)u.Id).FirstOrDefaultAsync(ct);
+        var usuarioId = tag?.UsuarioId ?? await BuscarUsuarioId(req.UidLeido, ct);
 
         var creado = req.CreadoEn?.ToUniversalTime() ?? DateTime.UtcNow;
         var resultado = req.Resultado;
