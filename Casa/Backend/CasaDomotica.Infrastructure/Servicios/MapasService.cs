@@ -69,26 +69,23 @@ public sealed class MapasService : IMapas
 
         try
         {
+            const int ancho = 720;
+            const int alto = 405;
+
             var url = "https://atlas.microsoft.com/map/static?api-version=2024-04-01&tilesetId=microsoft.base.darkgrey"
-                      + "&width=720&height=405"
+                      + $"&width={ancho}&height={alto}"
                       + $"&subscription-key={Uri.EscapeDataString(_o.Key)}";
 
             var pinCasa = Uri.EscapeDataString($"default|coC8FF3D||{_o.CasaLon.ToString(Inv)} {_o.CasaLat.ToString(Inv)}");
 
             if (lat is double la && lon is double lo)
             {
-                // Encuadra la casa y al usuario con un poco de margen.
-                var minLon = Math.Min(lo, _o.CasaLon);
-                var maxLon = Math.Max(lo, _o.CasaLon);
-                var minLat = Math.Min(la, _o.CasaLat);
-                var maxLat = Math.Max(la, _o.CasaLat);
-                var margenLon = Math.Max((maxLon - minLon) * 0.25, 0.004);
-                var margenLat = Math.Max((maxLat - minLat) * 0.25, 0.003);
-                var bbox = string.Join(",",
-                    (minLon - margenLon).ToString(Inv), (minLat - margenLat).ToString(Inv),
-                    (maxLon + margenLon).ToString(Inv), (maxLat + margenLat).ToString(Inv));
+                // Centro entre la casa y el usuario, y un zoom que deja ver los dos puntos.
+                var centroLon = (lo + _o.CasaLon) / 2;
+                var centroLat = (la + _o.CasaLat) / 2;
+                var zoom = CalcularZoom(Math.Abs(lo - _o.CasaLon), Math.Abs(la - _o.CasaLat), ancho, alto);
                 var pinYo = Uri.EscapeDataString($"default|coFFFFFF||{lo.ToString(Inv)} {la.ToString(Inv)}");
-                url += $"&bbox={bbox}&pins={pinCasa}&pins={pinYo}";
+                url += $"&center={centroLon.ToString(Inv)},{centroLat.ToString(Inv)}&zoom={zoom}&pins={pinCasa}&pins={pinYo}";
             }
             else
             {
@@ -98,7 +95,8 @@ public sealed class MapasService : IMapas
             using var res = await _http.GetAsync(url, ct);
             if (!res.IsSuccessStatusCode)
             {
-                _log.LogWarning("Azure Maps (imagen) respondió {Status}", (int)res.StatusCode);
+                var cuerpo = await res.Content.ReadAsStringAsync(ct);
+                _log.LogWarning("Azure Maps (imagen) respondió {Status}: {Cuerpo}", (int)res.StatusCode, cuerpo);
                 return null;
             }
 
@@ -109,5 +107,20 @@ public sealed class MapasService : IMapas
             _log.LogWarning(ex, "No se pudo pedir el mapa a Azure Maps");
             return null;
         }
+    }
+
+    /// <summary>Zoom (0 a 20) para que quepa una diferencia de grados de longitud y latitud en una imagen de ancho x alto.</summary>
+    private static int CalcularZoom(double difLon, double difLat, int ancho, int alto)
+    {
+        // Un margen de 1.6 para que los pines no queden pegados al borde.
+        var graus = Math.Max(difLon, difLat * ancho / alto) * 1.6;
+        if (graus < 0.0005)
+        {
+            return 15;
+        }
+
+        // En Azure Maps el mundo mide 512 px de ancho en el zoom 0.
+        var zoom = (int)Math.Floor(Math.Log2(360.0 * ancho / (512.0 * graus)));
+        return Math.Clamp(zoom, 3, 16);
     }
 }
