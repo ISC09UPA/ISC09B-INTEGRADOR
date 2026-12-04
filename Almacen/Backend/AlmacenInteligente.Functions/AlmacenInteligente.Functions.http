@@ -53,3 +53,7 @@ x-functions-key: {{clave}}
   { "lecturaId": "prueba-lote-001", "dispositivoId": "rpi-almacen-01", "espacioId": "A1-E1", "tipoSensor": "IR", "evento": "ENTRADA", "cantidad": 2, "fechaHora": "2026-11-17T18:00:00Z" },
   { "lecturaId": "prueba-lote-002", "dispositivoId": "rpi-almacen-01", "espacioId": "A1-E1", "tipoSensor": "LUZ" }
 ]
+
+### Estado para el LED y el buzzer (contrato 5.2): espacios con alerta activa
+GET {{host}}/api/estado/rpi-almacen-01
+x-functions-key: {{clave}}

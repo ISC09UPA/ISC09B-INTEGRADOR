@@ -155,3 +155,15 @@ Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 { "imagenUrl": "https://ejemplo.com/foto.jpg", "nombre": "No debe crearse", "pesoUnitarioGramos": 10, "puntoReorden": 2 }
+
+### ── Proveedores, ruta y mapa con Azure Maps (contrato 3.4)
+GET {{host}}/api/proveedores
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Ruta del proveedor 1 al almacén: distanciaKm, minutosEstimados y mapaPngBase64
+GET {{host}}/api/proveedores/1/ruta
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Proveedor que no existe (debe responder 404)
+GET {{host}}/api/proveedores/999/ruta
+Authorization: Bearer {{login.response.body.$.token}}

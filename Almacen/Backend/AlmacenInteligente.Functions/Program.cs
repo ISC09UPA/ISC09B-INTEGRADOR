@@ -11,6 +11,7 @@ using Microsoft.Extensions.Hosting;
 //   IngestarLecturas  POST /api/lecturas         → cola "movimientos" (Service Bus)
 //   ProcesarLectura   cola "movimientos"         → base de datos y, si toca reordenar, cola "alertas-reorden"
 //   NotificarAlerta   cola "alertas-reorden"     → registro de la alerta
+//   EstadoDispositivo GET  /api/estado/{id}     → alertas activas por espacio (LED y buzzer)
 //   Salud             GET  /api/salud
 var builder = FunctionsApplication.CreateBuilder(args);
 builder.ConfigureFunctionsWebApplication();
@@ -24,5 +25,6 @@ if (string.IsNullOrWhiteSpace(cadenaConexion))
 
 builder.Services.AddInfrastructure(cadenaConexion);
 builder.Services.AddScoped<ILecturaService, LecturaService>();
+builder.Services.AddScoped<IEstadoDispositivoService, EstadoDispositivoService>();
 
 builder.Build().Run();

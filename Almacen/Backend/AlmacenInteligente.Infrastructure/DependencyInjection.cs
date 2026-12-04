@@ -1,6 +1,7 @@
 using AlmacenInteligente.Application.Interfaces;
 using AlmacenInteligente.Infrastructure.Correo;
 using AlmacenInteligente.Infrastructure.Fotos;
+using AlmacenInteligente.Infrastructure.Mapas;
 using AlmacenInteligente.Infrastructure.Persistence;
 using AlmacenInteligente.Infrastructure.Repositories;
 using AlmacenInteligente.Infrastructure.Seguridad;
@@ -49,6 +50,14 @@ public static class DependencyInjection
             new ServicioFotosBlob(cadenaStorage, contenedor, sp.GetRequiredService<ILogger<ServicioFotosBlob>>()));
         services.AddSingleton<IServicioVision>(sp =>
             new ServicioVisionAzure(endpointVision, claveVision, umbralConfianza, sp.GetRequiredService<ILogger<ServicioVisionAzure>>()));
+        return services;
+    }
+
+    // Ruta y mapa del proveedor al almacén (Azure Maps Gen2). Solo los usa la API.
+    public static IServiceCollection AddMapas(this IServiceCollection services, string? clave)
+    {
+        services.AddSingleton<IServicioMapas>(sp =>
+            new ServicioMapasAzure(clave, sp.GetRequiredService<ILogger<ServicioMapasAzure>>()));
         return services;
     }
 }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using AlmacenInteligente.API.Seguridad;
+using AlmacenInteligente.Application.DTOs;
 using AlmacenInteligente.Application.Interfaces;
 using AlmacenInteligente.Application.Services;
 using AlmacenInteligente.Infrastructure;
@@ -31,6 +32,7 @@ builder.Services.AddScoped<IUsuarioService, UsuarioService>();
 builder.Services.AddScoped<IAlertaService, AlertaService>();
 builder.Services.AddScoped<IPedidoService, PedidoService>();
 builder.Services.AddScoped<IFotoProductoService, FotoProductoService>();
+builder.Services.AddScoped<IProveedorService, ProveedorService>();
 
 // Correo al proveedor (Azure Communication Services Email). Opcional: si falta, los pedidos se crean
 // con correoEnviado = false. Va en User Secrets (local) o en App Service como Correo__ConnectionString
@@ -50,6 +52,12 @@ builder.Services.AddFotosYVision(
     double.TryParse(builder.Configuration["Vision:UmbralConfianza"], NumberStyles.Float, CultureInfo.InvariantCulture, out var umbral)
         ? umbral
         : 0.6);
+// Ruta y mapa del proveedor al almacén (Azure Maps Gen2). Opcional: si falta, /proveedores/{id}/ruta responde 503.
+// Van en User Secrets (local) o en App Service como Maps__Clave, Almacen__Lat y Almacen__Lon (grados decimales, con punto).
+builder.Services.AddMapas(builder.Configuration["Maps:Clave"]);
+builder.Services.AddSingleton(new UbicacionAlmacen(
+    double.TryParse(builder.Configuration["Almacen:Lat"], NumberStyles.Float, CultureInfo.InvariantCulture, out var latAlmacen) ? latAlmacen : null,
+    double.TryParse(builder.Configuration["Almacen:Lon"], NumberStyles.Float, CultureInfo.InvariantCulture, out var lonAlmacen) ? lonAlmacen : null));
 builder.Services.AddSingleton(jwt);
 builder.Services.AddSingleton<IGeneradorToken, GeneradorTokenJwt>();
 
