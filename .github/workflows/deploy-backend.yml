@@ -1,0 +1,33 @@
+name: Deploy Backend a Azure App Service
+
+on:
+  push:
+    branches: [ "QA-Invernadero" ]
+    paths:
+      - "Invernadero/Backend/**"
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore Invernadero/Backend/InvernaderoInteligente.slnx
+
+      - name: Build
+        run: dotnet build Invernadero/Backend/InvernaderoInteligente.slnx --configuration Release --no-restore
+
+      - name: Publish
+        run: dotnet publish Invernadero/Backend/InvernaderoInteligente.API/InvernaderoInteligente.API.csproj --configuration Release --no-build --output ./publish
+
+      - name: Deploy
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: 'backInvernadero'
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE_INVERNADERO }}
+          package: ./publish
