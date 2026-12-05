@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
@@ -7,6 +8,7 @@ public sealed class CommandsController : ControllerBase
     private readonly IBusServices _bus;
     public CommandsController(IBusServices bus) => _bus = bus;
 
+    [Authorize(Roles = "Administrador")]
     [HttpPost]
     public async Task<IActionResult> Send([FromBody] ComandoDto comando, CancellationToken ct)
     {

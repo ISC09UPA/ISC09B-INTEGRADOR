@@ -14,10 +14,11 @@ export default function Stepper({
   step = 1,
   onChange,
   unitLabel = '', // Leyenda bajo el valor («segundos»)
+  disabled = false,
   style,
 }) {
-  const puedeBajar = value - step >= min;
-  const puedeSubir = value + step <= max;
+  const puedeBajar = !disabled && value - step >= min;
+  const puedeSubir = !disabled && value + step <= max;
 
   return (
     <View style={[styles.contenedor, style]}>

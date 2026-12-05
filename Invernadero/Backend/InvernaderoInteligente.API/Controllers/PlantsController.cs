@@ -1,5 +1,6 @@
 using InvernaderoInteligente.Domain.Entities;
 using InvernaderoInteligente.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,6 +33,7 @@ public sealed class PlantsController : ControllerBase
         return Ok(new { plantas, plantaActivaId = plantas.FirstOrDefault()?.Id });
     }
 
+    [Authorize(Roles = "Administrador")]
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] NuevaPlantaDto request, CancellationToken ct)
     {

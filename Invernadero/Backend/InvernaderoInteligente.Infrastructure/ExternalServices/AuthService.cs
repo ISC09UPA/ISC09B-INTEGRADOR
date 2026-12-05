@@ -8,6 +8,7 @@ using InvernaderoInteligente.Domain.Entities;
 using InvernaderoInteligente.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 
 namespace InvernaderoInteligente.Infrastructure.ExternalServices
@@ -17,12 +18,14 @@ namespace InvernaderoInteligente.Infrastructure.ExternalServices
         private readonly AppDbContext _context;
         private readonly IConfiguration _config;
         private readonly IEmailService _emailService;
+        private readonly ILogger<AuthService> _logger;
 
-        public AuthService(AppDbContext context, IConfiguration config, IEmailService emailService)
+        public AuthService(AppDbContext context, IConfiguration config, IEmailService emailService, ILogger<AuthService> logger)
         {
             _context = context;
             _config = config;
             _emailService = emailService;
+            _logger = logger;
         }
 
         public async Task<LoginResponseDto?> LoginAsync(LoginRequestDto request)
@@ -54,7 +57,8 @@ namespace InvernaderoInteligente.Infrastructure.ExternalServices
             {
                 nombre = request.nombre.Trim(),
                 correo = request.correo.Trim(),
-                contrasena = BCrypt.Net.BCrypt.HashPassword(request.contrasena)
+                contrasena = BCrypt.Net.BCrypt.HashPassword(request.contrasena),
+                rol = Roles.Usuario
             };
 
             await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
@@ -74,9 +78,11 @@ namespace InvernaderoInteligente.Infrastructure.ExternalServices
                     },
                     cancellationToken);
             }
-            catch
+            catch (Exception ex)
             {
-                // Se ignora: la cuenta queda registrada aunque el correo no se envíe.
+                // La cuenta queda registrada aunque el correo no se envíe,
+                // pero se registra el error para poder diagnosticar el envío.
+                _logger.LogError(ex, "No se pudo enviar el correo de bienvenida a {Correo}.", usuario.correo);
             }
 
             return GenerarRespuesta(usuario);
@@ -97,6 +103,7 @@ namespace InvernaderoInteligente.Infrastructure.ExternalServices
                 id_Usuario = usuario.id_Usuario,
                 nombre = usuario.nombre,
                 correo = usuario.correo,
+                rol = usuario.rol,
                 fecha_Registro = usuario.fecha_Registro
             };
         }
@@ -106,8 +113,10 @@ namespace InvernaderoInteligente.Infrastructure.ExternalServices
             return new LoginResponseDto
             {
                 token = GenerarToken(usuario),
+                id_Usuario = usuario.id_Usuario,
                 nombre = usuario.nombre,
                 correo = usuario.correo,
+                rol = usuario.rol,
                 expiracion = DateTime.UtcNow.AddHours(8)
             };
         }
@@ -121,7 +130,7 @@ namespace InvernaderoInteligente.Infrastructure.ExternalServices
             {
                 new Claim(ClaimTypes.NameIdentifier, usuario.id_Usuario.ToString()),
                 new Claim(ClaimTypes.Email, usuario.correo),
-                new Claim(ClaimTypes.Role, "Usuario")
+                new Claim(ClaimTypes.Role, usuario.rol)
             };
 
             var token = new JwtSecurityToken(

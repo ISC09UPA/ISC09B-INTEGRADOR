@@ -6,6 +6,7 @@ using InvernaderoInteligente.Infrastructure.ExternalServices;
 using InvernaderoInteligente.Infrastructure.Persistence;
 using InvernaderoInteligente.Infrastructure.Repositories;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using NSwag.AspNetCore;
 
@@ -41,7 +42,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    // Protección por defecto: cualquier endpoint (actual o futuro) exige un
+    // usuario autenticado, salvo que se marque explícitamente [AllowAnonymous].
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 builder.Services.AddImageClassification(builder.Configuration);
 builder.Services.Configure<ServiceBusSettings>(builder.Configuration.GetSection("ServiceBus"));
 builder.Services.Configure<MachineLearningSettings>(builder.Configuration.GetSection("MachineLearning"));
@@ -86,6 +94,7 @@ try
     {
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await DbInitializer.EnsureTablasNuevasAsync(db);
+        await DbInitializer.EnsureDatosSemillaAsync(db);
     }
 }
 catch (Exception ex)

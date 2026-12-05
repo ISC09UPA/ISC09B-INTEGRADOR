@@ -24,7 +24,6 @@ import {
   haceMinutos,
   horaCorta,
   iniciales,
-  luxCompacto,
   saludoPorHora,
 } from '../../utils/formatters';
 import { estadoPlanta, textosHero } from '../../utils/plantStatus';
@@ -44,6 +43,7 @@ export default function HomeScreen({ navigation }) {
     alternarVentanas,
     mostrarToast,
     sincronizar,
+    esAdmin,
   } = useApp();
 
   const [refrescando, setRefrescando] = useState(false);
@@ -123,14 +123,6 @@ export default function HomeScreen({ navigation }) {
       iconBg: colors.ambientBg,
       iconColor: colors.ambient,
       label: 'Ambiente',
-    },
-    {
-      clave: 'luminosidad',
-      icon: 'sun',
-      iconBg: colors.lightBg,
-      iconColor: colors.light,
-      label: 'Luminosidad',
-      esLux: true,
     },
   ];
 
@@ -242,8 +234,8 @@ export default function HomeScreen({ navigation }) {
                   iconBg={tarjeta.iconBg}
                   iconColor={tarjeta.iconColor}
                   label={tarjeta.label}
-                  valor={tarjeta.esLux ? luxCompacto(lectura.valor) : lectura.valor}
-                  unidad={tarjeta.esLux ? 'k lux' : lectura.unidad}
+                  valor={lectura.valor}
+                  unidad={lectura.unidad}
                   onPress={() => irAHistorialSensor(tarjeta.clave)}
                   style={styles.celda}
                 />
@@ -303,6 +295,7 @@ export default function HomeScreen({ navigation }) {
               accessibilityLabel="Iluminación"
               value={actuadores?.focoEncendido ?? false}
               onValueChange={cambiarLuz}
+              disabled={!esAdmin}
               trackColor={{ false: colors.surfaceMuted, true: colors.primary }}
               thumbColor={colors.white}
             />
@@ -321,6 +314,7 @@ export default function HomeScreen({ navigation }) {
               accessibilityLabel="Ventanas"
               value={actuadores?.ventanasAbiertas ?? false}
               onValueChange={cambiarVentanas}
+              disabled={!esAdmin}
               trackColor={{ false: colors.surfaceMuted, true: colors.primary }}
               thumbColor={colors.white}
             />

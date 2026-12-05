@@ -17,6 +17,7 @@ public class AuthController : ControllerBase
         _authService = authService;
     }
 
+    [AllowAnonymous]
     [HttpPost("registro")]
     public async Task<IActionResult> Registrar(
         [FromBody] RegisterRequestDto request,
@@ -44,6 +45,7 @@ public class AuthController : ControllerBase
         return Ok(resultado);
     }
 
+    [AllowAnonymous]
     [HttpPost("login")]
     public async Task<IActionResult> IniciarSesion([FromBody] LoginRequestDto request)
     {

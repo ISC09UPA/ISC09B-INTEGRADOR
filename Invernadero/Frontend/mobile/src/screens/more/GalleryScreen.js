@@ -26,7 +26,7 @@ import { colors, radii, spacing, typography } from '../../theme';
 const FOTOS_POR_PAGINA = 12; // Tamaño de página para la carga progresiva
 
 export default function GalleryScreen() {
-  const { galeria, galeriaCargando, agregarFoto, eliminarFoto, mostrarToast } = useApp();
+  const { galeria, galeriaCargando, agregarFoto, eliminarFoto, mostrarToast, esAdmin } = useApp();
 
   const [visibles, setVisibles] = useState(FOTOS_POR_PAGINA);
   const [cargandoMas, setCargandoMas] = useState(false);
@@ -79,25 +79,27 @@ export default function GalleryScreen() {
     }
   };
 
-  /** Encabezado con botón de cámara. */
+  /** Encabezado con botón de cámara (solo administradores). */
   const encabezado = (
     <ScreenHeader
       title="Galería"
       subtitle="Seguimiento visual"
       right={
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Tomar nueva foto"
-          onPress={tomarFoto}
-          disabled={tomando}
-          style={({ pressed }) => [styles.botonCamara, pressed && styles.pulsado]}
-        >
-          {tomando ? (
-            <ActivityIndicator size="small" color={colors.primary} />
-          ) : (
-            <Feather name="camera" size={18} color={colors.primary} />
-          )}
-        </Pressable>
+        esAdmin ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Tomar nueva foto"
+            onPress={tomarFoto}
+            disabled={tomando}
+            style={({ pressed }) => [styles.botonCamara, pressed && styles.pulsado]}
+          >
+            {tomando ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <Feather name="camera" size={18} color={colors.primary} />
+            )}
+          </Pressable>
+        ) : null
       }
       style={styles.encabezado}
     />
@@ -178,9 +180,13 @@ export default function GalleryScreen() {
           <EmptyState
             icon="camera"
             title="Aún no hay fotos"
-            description="Toma la primera foto de seguimiento de tu cultivo."
-            actionLabel="Tomar primera foto"
-            onAction={tomarFoto}
+            description={
+              esAdmin
+                ? 'Toma la primera foto de seguimiento de tu cultivo.'
+                : 'No hay fotos de seguimiento todavía.'
+            }
+            actionLabel={esAdmin ? 'Tomar primera foto' : null}
+            onAction={esAdmin ? tomarFoto : null}
           />
         }
         onEndReached={cargarMas}
@@ -231,14 +237,16 @@ export default function GalleryScreen() {
               <Feather name="share" size={18} color={colors.white} />
               <Text style={styles.visorAccionTexto}>Compartir</Text>
             </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={borrar}
-              style={({ pressed }) => [styles.visorAccion, pressed && styles.pulsado]}
-            >
-              <Feather name="trash-2" size={18} color={colors.white} />
-              <Text style={styles.visorAccionTexto}>Eliminar</Text>
-            </Pressable>
+            {esAdmin ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={borrar}
+                style={({ pressed }) => [styles.visorAccion, pressed && styles.pulsado]}
+              >
+                <Feather name="trash-2" size={18} color={colors.white} />
+                <Text style={styles.visorAccionTexto}>Eliminar</Text>
+              </Pressable>
+            ) : null}
           </View>
         </View>
       </Modal>

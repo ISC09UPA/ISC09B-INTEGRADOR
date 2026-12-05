@@ -52,20 +52,10 @@ export default function PlantsDevicesScreen({ navigation }) {
   return (
     <SafeAreaView edges={['top']} style={styles.pantalla}>
       <ScrollView contentContainerStyle={styles.contenido} showsVerticalScrollIndicator={false}>
-        {/* Encabezado con botón «+» verde oscuro */}
+        {/* Encabezado */}
         <ScreenHeader
           title="Plantas y dispositivos"
           subtitle={`${plantas.length} ${plural(plantas.length, 'planta registrada', 'plantas registradas')}`}
-          right={
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Nueva planta"
-              onPress={() => navigation.navigate('NuevaPlanta')}
-              style={({ pressed }) => [styles.botonMas, pressed && styles.pulsado]}
-            >
-              <Feather name="plus" size={20} color={colors.white} />
-            </Pressable>
-          }
         />
 
         {/* Estado vacío sin plantas */}
@@ -73,9 +63,7 @@ export default function PlantsDevicesScreen({ navigation }) {
           <EmptyState
             icon="leaf"
             title="Aún no hay plantas"
-            description="Registra tu primera planta para comenzar el monitoreo."
-            actionLabel="Agregar planta"
-            onAction={() => navigation.navigate('NuevaPlanta')}
+            description="Aún no se ha registrado ninguna planta."
           />
         ) : (
           <View style={styles.lista}>

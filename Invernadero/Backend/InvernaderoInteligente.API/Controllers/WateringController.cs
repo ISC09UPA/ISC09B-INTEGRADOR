@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
@@ -12,14 +13,17 @@ public sealed class WateringController : ControllerBase
     public async Task<ActionResult<EstadoRiegoDto>> State(CancellationToken ct) =>
         Ok(await _watering.ObtenerEstadoAsync(ct));
 
+    [Authorize(Roles = "Administrador")]
     [HttpPatch("auto")]
     public async Task<ActionResult<EstadoRiegoDto>> Auto([FromBody] AlternarAutoDto request, CancellationToken ct) =>
         Ok(await _watering.AlternarAutomaticoAsync(request.Automatico, ct));
 
+    [Authorize(Roles = "Administrador")]
     [HttpPatch("threshold")]
     public async Task<ActionResult<EstadoRiegoDto>> Threshold([FromBody] UmbralDto request, CancellationToken ct) =>
         Ok(await _watering.AjustarUmbralAsync(request.Umbral, ct));
 
+    [Authorize(Roles = "Administrador")]
     [HttpPost("start")]
     public async Task<IActionResult> Start([FromBody] RiegoStartDto request, CancellationToken ct)
     {
@@ -46,6 +50,7 @@ public sealed class WateringController : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Administrador")]
     [HttpPost("stop")]
     public async Task<ActionResult<EstadoRiegoDto>> Stop(CancellationToken ct) =>
         Ok(await _watering.DetenerRiegoAsync(ct));

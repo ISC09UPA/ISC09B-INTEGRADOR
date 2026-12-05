@@ -33,6 +33,7 @@ namespace InvernaderoInteligente.Infrastructure.Persistence
                 entity.Property(u => u.correo).IsRequired().HasMaxLength(255);
                 entity.Property(u => u.contrasena).IsRequired().HasMaxLength(255);
                 entity.Property(u => u.nombre).IsRequired().HasMaxLength(255);
+                entity.Property(u => u.rol).IsRequired().HasMaxLength(50).HasDefaultValue(Roles.Usuario);
                 entity.Property(u => u.fecha_Registro).ValueGeneratedOnAdd();
                 entity.HasIndex(u => u.correo).IsUnique();
             });

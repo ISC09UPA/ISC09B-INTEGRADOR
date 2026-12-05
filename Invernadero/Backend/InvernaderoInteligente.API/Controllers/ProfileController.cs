@@ -19,7 +19,7 @@ public sealed class ProfileController : ControllerBase
         var usuario = await UsuarioActualAsync(ct);
         if (usuario is null) return Unauthorized();
 
-        return Ok(new PerfilDto(usuario.nombre, usuario.correo, "Administrador", "Puede gestionar plantas, dispositivos y usuarios."));
+        return Ok(PerfilDe(usuario));
     }
 
     [HttpPatch]
@@ -34,7 +34,7 @@ public sealed class ProfileController : ControllerBase
             usuario.correo = request.Email;
 
         await _context.SaveChangesAsync(ct);
-        return Ok(new PerfilDto(usuario.nombre, usuario.correo, "Administrador", "Puede gestionar plantas, dispositivos y usuarios."));
+        return Ok(PerfilDe(usuario));
     }
 
     [HttpGet("preferences")]
@@ -70,6 +70,16 @@ public sealed class ProfileController : ControllerBase
         if (!int.TryParse(idClaim, out var id))
             return null;
         return await _context.Usuarios.FirstOrDefaultAsync(u => u.id_Usuario == id, ct);
+    }
+
+    private static PerfilDto PerfilDe(InvernaderoInteligente.Domain.Entities.Usuario usuario)
+    {
+        var esAdmin = usuario.rol == InvernaderoInteligente.Domain.Entities.Roles.Administrador;
+        return new PerfilDto(
+            usuario.nombre,
+            usuario.correo,
+            usuario.rol,
+            esAdmin ? "Puede gestionar plantas, dispositivos y usuarios." : "Puede consultar el estado del invernadero.");
     }
 }
 

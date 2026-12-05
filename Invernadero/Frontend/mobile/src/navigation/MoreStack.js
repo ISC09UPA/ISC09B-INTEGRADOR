@@ -10,7 +10,6 @@ import WateringHistoryScreen from '../screens/more/WateringHistoryScreen';
 import AlertsScreen from '../screens/more/AlertsScreen';
 import GalleryScreen from '../screens/more/GalleryScreen';
 import PlantsDevicesScreen from '../screens/more/PlantsDevicesScreen';
-import NewPlantScreen from '../screens/more/NewPlantScreen';
 import ProfileScreen from '../screens/more/ProfileScreen';
 import ProfileEditScreen from '../screens/more/ProfileEditScreen';
 import NotificationsScreen from '../screens/more/NotificationsScreen';
@@ -26,7 +25,6 @@ export default function MoreStack() {
       <Stack.Screen name="Alertas" component={AlertsScreen} />
       <Stack.Screen name="Galeria" component={GalleryScreen} />
       <Stack.Screen name="PlantasDispositivos" component={PlantsDevicesScreen} />
-      <Stack.Screen name="NuevaPlanta" component={NewPlantScreen} />
       <Stack.Screen name="Perfil" component={ProfileScreen} />
       <Stack.Screen name="DatosPersonales" component={ProfileEditScreen} />
       <Stack.Screen name="Notificaciones" component={NotificationsScreen} />

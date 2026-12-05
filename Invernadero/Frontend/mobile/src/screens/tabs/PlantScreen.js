@@ -26,7 +26,6 @@ import {
   StatusChip,
 } from '../../components';
 import { colors, radii, spacing, typography } from '../../theme';
-import { luxCompleto } from '../../utils/formatters';
 import { estadoLectura, estadoPlanta } from '../../utils/plantStatus';
 
 /** Etiqueta del chip global de la condición de la planta. */
@@ -36,12 +35,11 @@ const ETIQUETA_GLOBAL = {
   critico: 'Crítico',
 };
 
-/** Configuración de las 4 filas de «Condición actual». */
+/** Configuración de las 3 filas de «Condición actual». */
 const FILAS_LECTURAS = [
   { clave: 'suelo', nombre: 'Humedad del suelo', color: colors.soil, unidad: '%', formato: (v) => `${v} %` },
   { clave: 'temperatura', nombre: 'Temperatura', color: colors.temperature, unidad: '°C', formato: (v) => `${v} °C` },
   { clave: 'ambiente', nombre: 'Humedad ambiental', color: colors.ambient, unidad: '%', formato: (v) => `${v} %` },
-  { clave: 'luminosidad', nombre: 'Luminosidad', color: colors.light, unidad: 'lux', formato: (v) => `${luxCompleto(v)} lux` },
 ];
 
 export default function PlantScreen({ navigation }) {
@@ -119,7 +117,7 @@ export default function PlantScreen({ navigation }) {
 
         {lecturasCargando && !lecturas ? (
           <Card padded={false}>
-            {[0, 1, 2, 3].map((i) => (
+            {[0, 1, 2].map((i) => (
               <View key={i} style={styles.filaSkeleton}>
                 <Skeleton width={10} height={10} radius={5} />
                 <Skeleton width="55%" height={14} />

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
@@ -24,6 +25,7 @@ public class ImagesController : ControllerBase
         _clasificaciones = clasificaciones;
     }
 
+    [Authorize(Roles = "Administrador")]
     [HttpPost("upload")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxImageSizeBytes + 64 * 1024)]
@@ -51,6 +53,7 @@ public class ImagesController : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Administrador")]
     [HttpPost("classify")]
     public async Task<ActionResult<ImageClassificationResultDto>> Classify(
         [FromBody] ClassifyRequestDto request, CancellationToken ct)
@@ -87,6 +90,7 @@ public class ImagesController : ControllerBase
         return Ok(new { fotos = items, fotoPlanta });
     }
 
+    [Authorize(Roles = "Administrador")]
     [HttpDelete("{blobName}")]
     public async Task<IActionResult> Delete(string blobName, CancellationToken ct)
     {

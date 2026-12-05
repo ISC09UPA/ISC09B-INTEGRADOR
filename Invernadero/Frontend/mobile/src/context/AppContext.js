@@ -16,6 +16,7 @@ import React, {
 } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 import { MES_MOCK } from '../data/mock';
+import * as storage from '../services/storage';
 import * as authService from '../services/authService';
 import * as sensorsService from '../services/sensorsService';
 import * as wateringService from '../services/wateringService';
@@ -80,6 +81,7 @@ const estadoInicial = {
 export function AppProvider({ children }) {
   const [state, setState] = useState(estadoInicial);
   const toastTimer = useRef(null);
+  const internetPrevRef = useRef(true);
 
   /* ----------------------------- Toast ----------------------------- */
   const mostrarToast = useCallback((tipo, mensaje) => {
@@ -161,6 +163,27 @@ export function AppProvider({ children }) {
       },
     }));
 
+    // Persiste la instantánea para el modo sin conexión (omite lo que falló).
+    const instantanea = Object.fromEntries(
+      Object.entries({
+        lecturas,
+        riego,
+        plantas: plantasData?.plantas,
+        plantaActivaId: plantasData?.plantaActivaId,
+        alertas,
+        galeria,
+        dispositivo,
+        perfil,
+        preferencias,
+        notificaciones,
+        actuadores,
+        consumo,
+        eventosRiego,
+        ultimaSincronizacion: new Date(),
+      }).filter(([, v]) => v !== null && v !== undefined),
+    );
+    storage.guardarDatos(instantanea);
+
     if (fallos.length > 0) {
       mostrarToast('info', 'Algunos datos no se pudieron cargar; el resto sigue disponible.');
     }
@@ -171,8 +194,33 @@ export function AppProvider({ children }) {
 
     async function cargar() {
       const sesion = await authService.restaurarSesion();
+      const cache = await storage.leerDatos();
       if (!activo) return;
-      setState((prev) => ({ ...prev, sesion, restaurando: false }));
+
+      setState((prev) => ({
+        ...prev,
+        sesion,
+        restaurando: false,
+        // Datos guardados localmente: se muestran de inmediato (modo sin
+        // conexión) mientras se intenta la sincronización en segundo plano.
+        ...(sesion && cache
+          ? {
+              lecturas: cache.lecturas ?? prev.lecturas,
+              riego: cache.riego ?? prev.riego,
+              plantas: cache.plantas ?? prev.plantas,
+              plantaActivaId: cache.plantaActivaId ?? prev.plantaActivaId,
+              alertas: cache.alertas ?? prev.alertas,
+              galeria: cache.galeria ?? prev.galeria,
+              dispositivo: cache.dispositivo ?? prev.dispositivo,
+              perfil: cache.perfil ?? prev.perfil,
+              preferencias: cache.preferencias ?? prev.preferencias,
+              notificaciones: cache.notificaciones ?? prev.notificaciones,
+              actuadores: cache.actuadores ?? prev.actuadores,
+              consumo: cache.consumo ?? prev.consumo,
+              eventosRiego: cache.eventosRiego ?? prev.eventosRiego,
+            }
+          : {}),
+      }));
 
       if (sesion) {
         await cargarDatosIniciales();
@@ -193,9 +241,16 @@ export function AppProvider({ children }) {
         ...prev,
         conectividad: { ...prev.conectividad, internet },
       }));
+
+      // Al recuperar la conexión se sincroniza automáticamente.
+      if (internet && !internetPrevRef.current) {
+        mostrarToast('info', 'Conexión restablecida. Sincronizando…');
+        cargarDatosIniciales();
+      }
+      internetPrevRef.current = internet;
     });
     return desuscribir;
-  }, []);
+  }, [mostrarToast, cargarDatosIniciales]);
 
   /* ------------------ Sondeo de lecturas (polling) ----------------- */
   useEffect(() => {
@@ -268,6 +323,7 @@ export function AppProvider({ children }) {
     /** Cierra la sesión y vuelve a Login. */
     async function cerrarSesion() {
       await authService.cerrarSesion();
+      await storage.limpiarDatos();
       setState((prev) => ({ ...prev, sesion: null }));
     }
 
@@ -382,17 +438,6 @@ export function AppProvider({ children }) {
       return alertas;
     }
 
-    /** Crea una nueva planta y la agrega a la lista. */
-    async function crearPlanta(datos) {
-      const planta = await plantsService.crearPlanta(datos);
-      setState((prev) => ({
-        ...prev,
-        plantas: [...prev.plantas, planta],
-        plantaActivaId: planta.id,
-      }));
-      return planta;
-    }
-
     /** Cambia la planta activa (pestaña Planta). */
     async function activarPlanta(id) {
       await plantsService.activarPlanta(id);
@@ -486,7 +531,6 @@ export function AppProvider({ children }) {
       cargarEventosRiego,
       cargarHistorial,
       marcarAlertasLeidas,
-      crearPlanta,
       activarPlanta,
       agregarFoto,
       actualizarPerfil,
@@ -506,6 +550,8 @@ export function AppProvider({ children }) {
       plantaActiva: state.plantas.find((p) => p.id === state.plantaActivaId) ?? null,
       alertasActivas: state.alertas.filter((a) => !a.leida).length,
       modoSinConexion: !state.conectividad.internet,
+      rol: state.sesion?.usuario?.rol ?? 'Usuario',
+      esAdmin: state.sesion?.usuario?.rol === 'Administrador',
     }),
     [state, acciones],
   );

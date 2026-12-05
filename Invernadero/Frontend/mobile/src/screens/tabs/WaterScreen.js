@@ -50,6 +50,7 @@ export default function WaterScreen({ navigation }) {
     iniciarRiego,
     detenerRiego,
     mostrarToast,
+    esAdmin,
   } = useApp();
 
   // Umbral local mientras se arrastra el slider (se guarda al soltar).
@@ -163,6 +164,7 @@ export default function WaterScreen({ navigation }) {
                 variant="danger"
                 onPress={pararRiego}
                 loading={deteniendo}
+                disabled={!esAdmin}
                 fullWidth={false}
                 style={styles.detener}
               />
@@ -181,6 +183,7 @@ export default function WaterScreen({ navigation }) {
               accessibilityLabel="Riego automático"
               value={riego?.automatico ?? false}
               onValueChange={alternarAutomatico}
+              disabled={!esAdmin}
               trackColor={{ false: colors.surfaceMuted, true: colors.primary }}
               thumbColor={colors.white}
             />
@@ -203,7 +206,7 @@ export default function WaterScreen({ navigation }) {
               value={umbralLocal}
               onValueChange={setUmbralLocal}
               onSlidingComplete={guardarUmbral}
-              disabled={!riego?.automatico}
+              disabled={!esAdmin || !riego?.automatico}
               minimumTrackTintColor={colors.primary}
               maximumTrackTintColor={colors.surfaceMuted}
               thumbTintColor={colors.primary}
@@ -232,6 +235,7 @@ export default function WaterScreen({ navigation }) {
             step={riego?.manualPaso ?? 5}
             unitLabel="segundos"
             onChange={fijarDuracionManual}
+            disabled={!esAdmin}
             style={styles.stepper}
           />
 
@@ -239,7 +243,7 @@ export default function WaterScreen({ navigation }) {
             icon="droplet"
             label="Iniciar riego"
             onPress={() => setModalVisible(true)}
-            disabled={!bombaLista}
+            disabled={!esAdmin || !bombaLista}
             style={styles.iniciar}
           />
         </Card>

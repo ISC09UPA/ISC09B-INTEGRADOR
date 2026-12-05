@@ -53,7 +53,7 @@ function aSesion(respuesta) {
       nombre,
       nombreCompleto: nombre,
       email: respuesta.correo,
-      rol: 'Administrador',
+      rol: respuesta.rol || 'Usuario',
     },
   };
 }

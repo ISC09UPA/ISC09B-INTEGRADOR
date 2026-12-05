@@ -1,3 +1,4 @@
+using InvernaderoInteligente.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace InvernaderoInteligente.Infrastructure.Persistence;
@@ -13,6 +14,17 @@ public static class DbInitializer
 {
     public static async Task EnsureTablasNuevasAsync(AppDbContext context)
     {
+        // Agrega la columna `rol` a la tabla Usuarios si aún no existe
+        // (la tabla ya estaba creada en el proyecto SQL `BD/BD-Sembradio`).
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            IF COL_LENGTH(N'[dbo].[Usuarios]', N'rol') IS NULL
+            BEGIN
+                ALTER TABLE [dbo].[Usuarios] ADD [rol] NVARCHAR(50) NOT NULL
+                    CONSTRAINT [DF_Usuarios_rol] DEFAULT (N'Usuario');
+            END
+            """);
+
         await context.Database.ExecuteSqlRawAsync(
             """
             IF OBJECT_ID(N'[dbo].[Clasificaciones]', N'U') IS NULL
@@ -76,5 +88,31 @@ public static class DbInitializer
                 );
             END
             """);
+    }
+
+    /// <summary>
+    /// Garantiza que exista al menos un usuario administrador para poder
+    /// probar los permisos diferenciados. Solo para entornos de desarrollo;
+    /// en producción el rol se asigna por otro mecanismo.
+    /// </summary>
+    public static async Task EnsureDatosSemillaAsync(AppDbContext context)
+    {
+        const string correoAdmin = "admin@invernadero.app";
+
+        var existeAdmin = await context.Usuarios
+            .AnyAsync(u => u.correo == correoAdmin || u.rol == Roles.Administrador);
+
+        if (existeAdmin) return;
+
+        context.Usuarios.Add(new Usuario
+        {
+            nombre = "Administrador",
+            correo = correoAdmin,
+            contrasena = BCrypt.Net.BCrypt.HashPassword("Admin1234"),
+            rol = Roles.Administrador,
+            fecha_Registro = DateTime.UtcNow
+        });
+
+        await context.SaveChangesAsync();
     }
 }

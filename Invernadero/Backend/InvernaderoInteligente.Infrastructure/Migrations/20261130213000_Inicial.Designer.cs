@@ -391,6 +391,12 @@ namespace InvernaderoInteligente.Infrastructure.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<string>("rol")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasDefaultValue("Usuario")
+                        .HasColumnType("nvarchar(50)");
+
                     b.HasKey("id_Usuario");
 
                     b.HasIndex("correo")
