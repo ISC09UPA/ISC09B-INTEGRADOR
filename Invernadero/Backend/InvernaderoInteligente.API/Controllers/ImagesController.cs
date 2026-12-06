@@ -98,6 +98,7 @@ public class ImagesController : ControllerBase
         return Ok(new { ok = true });
     }
 
+    [AllowAnonymous]
     [HttpGet("{blobName}")]
     public async Task<IActionResult> GetImage(string blobName, CancellationToken ct)
     {

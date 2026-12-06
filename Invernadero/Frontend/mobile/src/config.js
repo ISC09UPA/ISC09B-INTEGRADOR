@@ -16,7 +16,7 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 
 /** Pon aquí una URL fija para forzarla (ej. la IP de tu PC en la LAN). */
-export const API_BASE_URL_MANUAL = '';
+export const API_BASE_URL_MANUAL = 'https://backinvernadero-hkerhne2f5d3habz.eastus-01.azurewebsites.net';
 
 const PUERTO_API = 5010;
 
