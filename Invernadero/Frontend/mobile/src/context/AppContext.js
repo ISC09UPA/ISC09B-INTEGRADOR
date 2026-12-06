@@ -54,7 +54,7 @@ const estadoInicial = {
   riego: null, // { automatico, umbral, manualSegundos, bomba }
   riegoCargando: true,
 
-  actuadores: null, // { focoEncendido, ventanasAbiertas, bombaEstado }
+  actuadores: null, // { focoEncendido, bombaEstado }
 
   alertas: [],
 
@@ -382,13 +382,6 @@ export function AppProvider({ children }) {
       return actuadores;
     }
 
-    /** Abre o cierra las ventanas. */
-    async function alternarVentanas(abiertas) {
-      const actuadores = await actuatorsService.alternarVentanas(abiertas);
-      setState((prev) => ({ ...prev, actuadores }));
-      return actuadores;
-    }
-
     /** Recarga los eventos de riego del mes indicado (1-12). */
     async function cargarEventosRiego(mes) {
       setState((prev) => ({ ...prev, eventosRiegoCargando: true }));
@@ -527,7 +520,6 @@ export function AppProvider({ children }) {
       iniciarRiego,
       detenerRiego,
       alternarLuz,
-      alternarVentanas,
       cargarEventosRiego,
       cargarHistorial,
       marcarAlertasLeidas,

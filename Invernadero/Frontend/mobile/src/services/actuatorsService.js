@@ -1,5 +1,5 @@
 /**
- * Servicio de actuadores: luz (lámpara) y ventanas (servos).
+ * Servicio de actuadores: luz (lámpara).
  */
 import { api } from './api';
 
@@ -11,9 +11,4 @@ export function obtenerActuadores() {
 /** Enciende o apaga la luz. */
 export function alternarLuz(encendido) {
   return api.post('/api/actuators/light', { valor: encendido });
-}
-
-/** Abre o cierra las ventanas. */
-export function alternarVentanas(abiertas) {
-  return api.post('/api/actuators/windows', { valor: abiertas });
 }

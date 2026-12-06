@@ -1,6 +1,6 @@
 /**
  * Stack de la pestaña «Más»: pantallas secundarias que se apilan
- * sobre el menú (Alertas, Galería, Plantas y dispositivos, etc.).
+ * sobre el menú (Alertas, Galería, Plantas, etc.).
  * La barra de pestañas permanece visible con «Más» activa.
  */
 import React from 'react';
@@ -24,7 +24,7 @@ export default function MoreStack() {
       <Stack.Screen name="HistorialRiego" component={WateringHistoryScreen} />
       <Stack.Screen name="Alertas" component={AlertsScreen} />
       <Stack.Screen name="Galeria" component={GalleryScreen} />
-      <Stack.Screen name="PlantasDispositivos" component={PlantsDevicesScreen} />
+      <Stack.Screen name="Plantas" component={PlantsDevicesScreen} />
       <Stack.Screen name="Perfil" component={ProfileScreen} />
       <Stack.Screen name="DatosPersonales" component={ProfileEditScreen} />
       <Stack.Screen name="Notificaciones" component={NotificationsScreen} />

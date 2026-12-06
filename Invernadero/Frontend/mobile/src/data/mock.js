@@ -293,7 +293,7 @@ export const GUIA_SOPORTE = {
     {
       titulo: 'Diagnóstico de sensores',
       texto:
-        'Desde Plantas y dispositivos revisa el estado del firmware. Si un sensor no reporta lecturas, reinicia el dispositivo y espera 2 minutos.',
+        'Si un sensor no reporta lecturas, reinicia el dispositivo y espera 2 minutos.',
     },
   ],
 };

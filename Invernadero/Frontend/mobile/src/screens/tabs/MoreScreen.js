@@ -49,9 +49,9 @@ export default function MoreScreen({ navigation }) {
       subtitulo: `${fotos} ${plural(fotos, 'imagen', 'imágenes')}`,
     },
     {
-      clave: 'PlantasDispositivos',
+      clave: 'Plantas',
       icono: 'grid',
-      titulo: 'Plantas y dispositivos',
+      titulo: 'Plantas',
       subtitulo: `${plantas.length} ${plural(plantas.length, 'planta', 'plantas')} · ${plantasEnLinea} ${plural(plantasEnLinea, 'en línea', 'en línea')}`,
     },
     {

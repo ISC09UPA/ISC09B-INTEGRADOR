@@ -44,7 +44,7 @@ export default function TabBar({ state, descriptors, navigation }) {
           });
           if (!activa && !evento.defaultPrevented) {
             // Sin `route.params`: evita reutilizar parámetros viejos de pantallas
-            // anidadas (p. ej. { screen: 'PlantasDispositivos' }), que harían que
+            // anidadas (p. ej. { screen: 'Plantas' }), que harían que
             // la pestaña abriera directo en una subpantalla en vez del menú raíz.
             navigation.navigate(route.name);
           }

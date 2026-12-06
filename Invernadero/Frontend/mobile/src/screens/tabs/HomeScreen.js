@@ -40,7 +40,6 @@ export default function HomeScreen({ navigation }) {
     conectividad,
     actuadores,
     alternarLuz,
-    alternarVentanas,
     mostrarToast,
     sincronizar,
     esAdmin,
@@ -87,15 +86,6 @@ export default function HomeScreen({ navigation }) {
   const cambiarLuz = async (encendido) => {
     try {
       await alternarLuz(encendido);
-    } catch (error) {
-      mostrarToast('error', error.message);
-    }
-  };
-
-  /** Abre/cierra las ventanas. */
-  const cambiarVentanas = async (abiertas) => {
-    try {
-      await alternarVentanas(abiertas);
     } catch (error) {
       mostrarToast('error', error.message);
     }
@@ -282,7 +272,7 @@ export default function HomeScreen({ navigation }) {
         {/* Acceso directo al riego manual */}
         <PrimaryButton icon="droplet" label="Regar ahora" onPress={irARiego} style={styles.regar} />
 
-        {/* Control ambiental: luz y ventanas */}
+        {/* Control ambiental: luz */}
         <View style={styles.controlAmbiental}>
           <View style={styles.controlFila}>
             <View style={styles.controlTextos}>
@@ -295,25 +285,6 @@ export default function HomeScreen({ navigation }) {
               accessibilityLabel="Iluminación"
               value={actuadores?.focoEncendido ?? false}
               onValueChange={cambiarLuz}
-              disabled={!esAdmin}
-              trackColor={{ false: colors.surfaceMuted, true: colors.primary }}
-              thumbColor={colors.white}
-            />
-          </View>
-
-          <View style={styles.controlDivisor} />
-
-          <View style={styles.controlFila}>
-            <View style={styles.controlTextos}>
-              <Text style={styles.controlTitulo}>Ventanas</Text>
-              <Text style={styles.controlDetalle}>
-                {actuadores?.ventanasAbiertas ? 'Ventanas abiertas' : 'Ventanas cerradas'}
-              </Text>
-            </View>
-            <Switch
-              accessibilityLabel="Ventanas"
-              value={actuadores?.ventanasAbiertas ?? false}
-              onValueChange={cambiarVentanas}
               disabled={!esAdmin}
               trackColor={{ false: colors.surfaceMuted, true: colors.primary }}
               thumbColor={colors.white}
@@ -529,10 +500,6 @@ const styles = StyleSheet.create({
   controlDetalle: {
     ...typography.caption,
     color: colors.textSecondary,
-  },
-  controlDivisor: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.divider,
   },
   pie: {
     flexDirection: 'row',

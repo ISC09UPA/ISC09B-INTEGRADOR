@@ -23,7 +23,7 @@ const SEVERIDADES = {
 const DESTINOS = {
   droplet: 'Riego',
   thermometer: 'Historial',
-  'wifi-off': 'PlantasDispositivos',
+  'wifi-off': 'Plantas',
 };
 
 export default function AlertsScreen({ navigation }) {

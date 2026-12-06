@@ -51,8 +51,8 @@ export default function PlantScreen({ navigation }) {
   const foto = galeria.fotoPlanta;
   const estadoGlobal = lecturas ? estadoPlanta(lecturas) : null;
 
-  // Sugerido: la cuadrícula abre «Plantas y dispositivos» para cambiar de planta.
-  const abrirPlantas = () => navigation.navigate('Más', { screen: 'PlantasDispositivos' });
+  // Sugerido: la cuadrícula abre «Plantas» para cambiar de planta.
+  const abrirPlantas = () => navigation.navigate('Más', { screen: 'Plantas' });
 
   return (
     <SafeAreaView edges={['top']} style={styles.pantalla}>
