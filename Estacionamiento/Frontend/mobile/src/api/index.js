@@ -87,8 +87,6 @@ export const escaner = {
 };
 
 export const pluma = {
-  /** Apertura manual, sin validar cupo. Responde 202. */
-  abrir: (motivo) => pedir('POST', '/api/pluma/abrir', { cuerpo: { motivo: motivo || null } }),
   /** → { abierta, ultimoCambio } */
   estado: () => pedir('GET', '/api/pluma/estado'),
 };

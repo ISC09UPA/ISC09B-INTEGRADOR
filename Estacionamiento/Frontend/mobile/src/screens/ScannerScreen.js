@@ -2,10 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
-  TextInput,
   ScrollView,
   Pressable,
-  Modal,
   Image,
   ActivityIndicator,
   StyleSheet,
@@ -27,7 +25,6 @@ const MAX_BYTES = 4 * 1024 * 1024; // igual que EscanerService.TamanoMaximoBytes
  * 1. Tomar foto → POST /api/escaner/analizar (vista previa, no guarda nada).
  * 2. "Registrar paso" → POST /api/escaner/registrar (mismas reglas que la maqueta;
  *    si el resultado es Abrir, el back abre la pluma solo).
- * "Abrir manualmente" es aparte: abre sin registrar entrada ni salida.
  */
 export default function ScannerScreen() {
   const mapa = useCarga(() => cajones.mapa(), [], { enVivo: [EVENTOS.cajon] });
@@ -40,7 +37,6 @@ export default function ScannerScreen() {
   const [registrando, setRegistrando] = useState(false);
   const [error, setError] = useState(null);
   const [editing, setEditing] = useState(false);
-  const [manualVisible, setManualVisible] = useState(false);
   const [plumaAbiertaLocal, setPlumaAbiertaLocal] = useState(false);
   const timers = useRef([]);
 
@@ -250,10 +246,6 @@ export default function ScannerScreen() {
           </Pressable>
         </View>
 
-        <Pressable style={styles.manualBtn} onPress={() => setManualVisible(true)}>
-          <Ionicons name="lock-open-outline" size={16} color={colors.red} />
-          <Text style={styles.manualText}>Abrir manualmente</Text>
-        </Pressable>
       </ScrollView>
 
       <PlacaModal
@@ -263,15 +255,6 @@ export default function ScannerScreen() {
         onGuardar={(nueva) => {
           setPlaca(nueva);
           setEditing(false);
-        }}
-      />
-
-      <AperturaManualModal
-        visible={manualVisible}
-        onCancel={() => setManualVisible(false)}
-        onAbierta={() => {
-          setManualVisible(false);
-          marcarPlumaAbierta();
         }}
       />
     </View>
@@ -297,71 +280,6 @@ function Resultado({ resultado }) {
         </Text>
       </View>
     </View>
-  );
-}
-
-/** Apertura manual: POST /api/pluma/abrir. No registra entrada ni salida. */
-function AperturaManualModal({ visible, onCancel, onAbierta }) {
-  const [motivo, setMotivo] = useState('');
-  const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState(null);
-
-  const abrir = async () => {
-    setEnviando(true);
-    setError(null);
-    try {
-      await pluma.abrir(motivo.trim());
-      onAbierta();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setEnviando(false);
-    }
-  };
-
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onShow={() => {
-        setMotivo('');
-        setError(null);
-      }}
-      onRequestClose={onCancel}
-    >
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          <Text style={styles.sheetTitle}>Abrir pluma manualmente</Text>
-          <Text style={styles.sheetText}>
-            La pluma se abre sin revisar el cupo y no se registra entrada ni salida. Queda guardado
-            quién la abrió.
-          </Text>
-          <Text style={styles.fieldLabel}>Motivo (opcional)</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Ej. entrega de material"
-            placeholderTextColor={colors.inkSoft}
-            maxLength={200}
-            value={motivo}
-            onChangeText={setMotivo}
-          />
-          <MensajeError mensaje={error} />
-          <View style={styles.sheetActions}>
-            <Pressable style={styles.action} onPress={onCancel}>
-              <Text style={styles.actionText}>Cancelar</Text>
-            </Pressable>
-            <Pressable style={[styles.action, styles.actionDark]} onPress={abrir} disabled={enviando}>
-              {enviando ? (
-                <ActivityIndicator color="#fff" size="small" />
-              ) : (
-                <Text style={[styles.actionText, styles.actionTextDark]}>Abrir</Text>
-              )}
-            </Pressable>
-          </View>
-        </View>
-      </View>
-    </Modal>
   );
 }
 
@@ -516,56 +434,4 @@ const styles = StyleSheet.create({
   },
   openText: { fontSize: 16, fontWeight: '800', color: colors.green900 },
   disabled: { opacity: 0.5 },
-
-  manualBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.red,
-    backgroundColor: colors.surface,
-  },
-  manualText: { fontSize: 14, fontWeight: '800', color: colors.red },
-
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.xl - 8,
-    padding: 20,
-    gap: 10,
-  },
-  sheetTitle: { fontSize: 18, fontWeight: '800', color: colors.ink, marginBottom: 4 },
-  sheetText: { fontSize: 13, lineHeight: 19, color: colors.inkSoft },
-  fieldLabel: { fontSize: 12, fontWeight: '700', color: colors.inkSoft },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: colors.ink,
-  },
-  sheetActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 8 },
-  action: {
-    minWidth: 76,
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  actionDark: { backgroundColor: colors.green900, borderColor: colors.green900 },
-  actionText: { fontSize: 12, fontWeight: '800', color: colors.ink },
-  actionTextDark: { color: '#fff' },
 });
