@@ -162,7 +162,6 @@ Roles: 👤 usuario · 🛠 administrador · ✅ ambos.
 |---|---|---|
 | `POST /api/escaner/analizar` (multipart, `foto`) | 🛠 | Pantalla 7: sube la foto a Blob, lee la placa con Computer Vision y el tipo con Custom Vision. Devuelve `{placa, confianza, tipo, fotoBlob, seRegistraraComo: entrada\|salida, entradaAbierta?}`. **No registra nada.** |
 | `POST /api/escaner/registrar` | 🛠 | Confirma el paso con `{placa, tipo, fotoBlob}`; la placa se puede editar. Aplica las mismas reglas que la maqueta y, si procede, abre la pluma. |
-| `POST /api/pluma/abrir` | 🛠 | Apertura manual: abre sin validar y queda registrado quién la abrió. |
 | `GET /api/pluma/estado` | ✅ | `{abierta, ultimoCambio}`. |
 
 ### Alertas (admin)
@@ -194,24 +193,26 @@ El hub está en `/hubs/estacionamiento` y pide JWT (por query string `access_tok
 
 ## 6. Raspberry ↔ backend (Service Bus)
 
-La Raspberry no usa la API HTTP. Sube la foto a Blob Storage (contenedor `fotos-placas`) y manda por Service Bus solo el nombre del archivo.
+La Raspberry no usa la API HTTP. Sube la foto a Blob Storage (contenedor `fotos-placas`) y manda por Service Bus solo el nombre del archivo. El backend sigue el formato del programa `estacionamiento.py` que ya está grabado en la Pi.
 
-| Cola | Dirección | Mensaje (`Subject`) | Contenido |
+| Cola | Dirección | Campo `evento` | Contenido (JSON en snake_case) |
 |---|---|---|---|
-| `eventos-maqueta` | Pi → backend | `cajon.cambio` | `{cajon, ocupado, fecha}` |
-| | | `pluma.vehiculo` | `{solicitudId, fotoBlob, fecha}` |
-| | | `pluma.estado` | `{abierta, fecha}` |
-| `comandos-maqueta` | backend → Pi | `pluma.respuesta` | `{solicitudId, accion: abrir\|negar, tipo: entrada\|salida, placa}` |
-| | | `pluma.abrir` | `{motivo}` (apertura manual) |
+| `eventos-maqueta` | Pi → backend | `cajones` | `{evento, dispositivo, hora, cajones: [{numero, ocupado}, …]}`: los 4 cajones, cada vez que alguno cambia |
+| | | `acceso` | `{evento, dispositivo, id_evento, foto, hora, libres}`: llegó un auto a la pluma |
+| | | `pluma` *(opcional)* | `{evento, abierta, hora}`: la Pi actual no lo manda |
+| `comandos-maqueta` | backend → Pi | *(Subject `acceso.respuesta`)* | `{id_evento, accion: abrir\|negar, tipo: entrada\|salida, placa, motivo}` |
+| | | *(Subject `pluma.abrir`)* | `{comando: "abrir", motivo}`: después de un paso registrado con el escáner de la app; la Pi actual no la escucha |
 
-`solicitudId` viaja también como `CorrelationId`. Así la Pi sabe a qué foto corresponde cada respuesta.
-
-Para quien programe la Pi:
-- El tipo de mensaje va en `Subject` y el cuerpo es JSON en camelCase. Ejemplo: `Subject = "cajon.cambio"`, cuerpo `{"cajon": 1, "ocupado": true, "fecha": "2026-12-07T19:17:31Z"}`.
-- Las fechas van en UTC (terminan en `Z`). Si no se manda `fecha`, el backend usa la hora en que llegó el mensaje.
-- La foto de `pluma.vehiculo` se sube antes al contenedor `fotos-placas`, y `fotoBlob` es su nombre dentro del contenedor (por ejemplo `pi/2026-12-07/183012.jpg`).
+Detalles:
+- La Pi manda `id_evento` también como `correlation_id`, y la respuesta lleva el mismo `CorrelationId`: es lo único que usa la Pi para reconocerla. De la respuesta solo lee `accion` y `tipo`.
+- La Pi espera la respuesta **10 segundos**. Si no llega, decide sola (abre si hay un cajón libre). Ojo: si la base de Azure SQL está en pausa, la primera petición puede tardar más que eso.
+- De los 4 cajones de `cajones`, el backend solo registra los que cambiaron de estado.
+- `hora` va en UTC. Si no se manda, el backend usa la hora en que llegó el mensaje.
+- `foto` es el nombre dentro del contenedor (la Pi usa `AAAA/MM/DD/placa_AAAAMMDD_HHMMSS.jpg`).
+- `libres` es solo informativo: el backend decide con su propia base.
+- **Estado de la pluma:** la Pi sube la pluma al recibir "abrir" y la baja sola a los 3 s, sin avisar. Mientras `Azure:ServiceBus:InferirEstadoPluma` sea `true` (es el valor por defecto), el backend registra "abierta" al responder "abrir" y "cerrada" 5 s después, para que la app lo muestre. Si algún día la Pi manda el evento `pluma`, se pone en `false`.
 - Los mensajes de `comandos-maqueta` caducan en 1 minuto. Si la Pi estaba apagada, no recibe órdenes viejas.
-- Un mensaje mal formado, con datos inválidos (por ejemplo, el cajón 9) o con un `Subject` desconocido se manda directo a la cola de mensajes muertos (dead-letter) con el motivo, y no frena a los demás.
+- Un mensaje mal formado, con datos inválidos (por ejemplo, el cajón 9) o con un `evento` desconocido se manda directo a la cola de mensajes muertos (dead-letter) con el motivo, y no frena a los demás.
 - Solo debe haber **una** API escuchando `eventos-maqueta`. Si dos APIs con la llave de Service Bus están prendidas, se reparten los mensajes entre ellas.
 
 ---

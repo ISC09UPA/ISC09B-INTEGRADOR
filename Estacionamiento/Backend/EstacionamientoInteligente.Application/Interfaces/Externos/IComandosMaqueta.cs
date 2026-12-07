@@ -8,6 +8,6 @@ public interface IComandosMaqueta
     /// <summary>Mensaje <c>pluma.respuesta</c>: abrir o negar el paso de la foto <paramref name="solicitudId"/>.</summary>
     Task ResponderPasoAsync(Guid solicitudId, ResultadoPasoDto resultado);
 
-    /// <summary>Mensaje <c>pluma.abrir</c>: abrir sin validar (apertura manual o escáner).</summary>
+    /// <summary>Mensaje <c>pluma.abrir</c>: abrir la pluma después de un paso registrado con el escáner de la app.</summary>
     Task AbrirPlumaAsync(string? motivo);
 }

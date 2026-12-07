@@ -18,19 +18,6 @@ public class PlumaService(
     INotificadorTiempoReal notificador,
     TimeProvider reloj) : IPlumaService
 {
-    public async Task AbrirManualAsync(Guid administradorId, string? motivo)
-    {
-        // Primero la orden: si Service Bus falla, no queda registrada una apertura que no ocurrió.
-        await comandos.AbrirPlumaAsync(motivo);
-
-        var detalle = string.IsNullOrWhiteSpace(motivo)
-            ? $"Apertura manual por el administrador {administradorId}"
-            : $"Apertura manual por el administrador {administradorId}: {motivo.Trim()}";
-
-        // Cuando la Pi confirme "abierta", RegistrarCambioEstadoAsync verá que ya estaba así y no lo repetirá.
-        await GuardarCambioAsync(abierta: true, Ahora(), detalle);
-    }
-
     public async Task<EstadoPlumaDto> ObtenerEstadoAsync()
     {
         var ultimo = await eventos.ObtenerUltimoDePlumaAsync();
@@ -61,16 +48,11 @@ public class PlumaService(
     {
         var ultimo = await eventos.ObtenerUltimoDePlumaAsync();
 
-        // Mismo estado que ya se tenía (por ejemplo, la confirmación de una apertura manual): se ignora.
+        // Mismo estado que ya se tenía (lectura repetida): se ignora.
         if (ultimo is not null && ultimo.PlumaAbierta == abierta)
             return;
 
-        await GuardarCambioAsync(abierta, fecha, detalle: null);
-    }
-
-    private async Task GuardarCambioAsync(bool abierta, DateTime fecha, string? detalle)
-    {
-        eventos.Agregar(EventoSensor.CambioPluma(abierta, fecha, detalle));
+        eventos.Agregar(EventoSensor.CambioPluma(abierta, fecha, detalle: null));
         await unidadDeTrabajo.GuardarCambiosAsync();
         await notificador.PlumaActualizadaAsync(abierta, fecha);
     }

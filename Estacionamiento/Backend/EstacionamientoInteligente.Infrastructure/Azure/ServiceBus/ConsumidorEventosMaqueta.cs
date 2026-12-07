@@ -59,6 +59,7 @@ public class ConsumidorEventosMaqueta(
     private async Task ProcesarAsync(ProcessMessageEventArgs args)
     {
         var mensaje = args.Message;
+        string? evento = null;
 
         try
         {
@@ -66,52 +67,64 @@ public class ConsumidorEventosMaqueta(
             await using var scope = scopes.CreateAsyncScope();
             var servicios = scope.ServiceProvider;
 
-            switch (mensaje.Subject)
+            // El tipo de mensaje viene dentro del JSON, en "evento".
+            evento = Leer<EventoMaqueta>(mensaje).Evento?.Trim().ToLowerInvariant();
+
+            switch (evento)
             {
-                case MensajesMaqueta.CajonCambio:
-                    var cajon = Leer<CajonCambioMensaje>(mensaje);
-                    await servicios.GetRequiredService<ICajonesService>()
-                        .RegistrarCambioSensorAsync(cajon.Cajon, cajon.Ocupado, Utc(cajon.Fecha));
+                case MensajesMaqueta.Cajones:
+                    var cajones = Leer<CajonesMensaje>(mensaje);
+                    if (cajones.Cajones is not { Count: > 0 })
+                        throw new JsonException("El mensaje no trae la lista de cajones.");
+
+                    // Llega el estado de los 4; los que no cambiaron el service los ignora.
+                    var servicioCajones = servicios.GetRequiredService<ICajonesService>();
+                    foreach (var c in cajones.Cajones)
+                        await servicioCajones.RegistrarCambioSensorAsync(c.Numero, c.Ocupado, Utc(cajones.Hora));
                     break;
 
-                case MensajesMaqueta.PlumaVehiculo:
-                    var vehiculo = Leer<PlumaVehiculoMensaje>(mensaje);
-                    if (vehiculo.SolicitudId == Guid.Empty || string.IsNullOrWhiteSpace(vehiculo.FotoBlob))
-                        throw new JsonException("Faltan solicitudId o fotoBlob.");
+                case MensajesMaqueta.Acceso:
+                    var acceso = Leer<AccesoMensaje>(mensaje);
+                    // El id viene en el JSON y también como CorrelationId; con uno basta.
+                    var idEvento = acceso.IdEvento
+                        ?? (Guid.TryParse(mensaje.CorrelationId, out var id) ? id : (Guid?)null);
+                    if (idEvento is null || idEvento == Guid.Empty || string.IsNullOrWhiteSpace(acceso.Foto))
+                        throw new JsonException("Faltan id_evento o foto.");
+
                     await servicios.GetRequiredService<IPlumaService>()
-                        .ProcesarVehiculoDeMaquetaAsync(vehiculo.SolicitudId, vehiculo.FotoBlob);
+                        .ProcesarVehiculoDeMaquetaAsync(idEvento.Value, acceso.Foto);
                     break;
 
-                case MensajesMaqueta.PlumaEstado:
-                    var pluma = Leer<PlumaEstadoMensaje>(mensaje);
+                case MensajesMaqueta.Pluma:
+                    var pluma = Leer<PlumaMensaje>(mensaje);
                     await servicios.GetRequiredService<IPlumaService>()
-                        .RegistrarCambioEstadoAsync(pluma.Abierta, Utc(pluma.Fecha));
+                        .RegistrarCambioEstadoAsync(pluma.Abierta, Utc(pluma.Hora));
                     break;
 
                 default:
-                    await args.DeadLetterMessageAsync(mensaje, "AsuntoDesconocido",
-                        $"Subject \"{mensaje.Subject}\" no es un mensaje de la maqueta.");
+                    await args.DeadLetterMessageAsync(mensaje, "EventoDesconocido",
+                        $"\"evento\": \"{evento}\" no es un mensaje de la maqueta.");
                     return;
             }
 
             await args.CompleteMessageAsync(mensaje);
-            logger.LogInformation("[Maqueta] Procesado {Asunto}", mensaje.Subject);
+            logger.LogInformation("[Maqueta] Procesado {Evento}", evento);
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
-            logger.LogWarning(ex, "[Maqueta] Mensaje {Asunto} mal formado: {Cuerpo}", mensaje.Subject, mensaje.Body);
+            logger.LogWarning(ex, "[Maqueta] Mensaje {Evento} mal formado: {Cuerpo}", evento ?? "(sin evento)", mensaje.Body);
             await args.DeadLetterMessageAsync(mensaje, "MensajeMalFormado", ex.Message);
         }
         catch (Exception ex) when (ex is ExcepcionNoEncontrado or ExcepcionDominio or ExcepcionConflicto)
         {
             // Los datos no tienen sentido (por ejemplo, el cajón 9): reintentarlo daría lo mismo.
-            logger.LogWarning("[Maqueta] Mensaje {Asunto} rechazado: {Motivo}", mensaje.Subject, ex.Message);
+            logger.LogWarning("[Maqueta] Mensaje {Evento} rechazado: {Motivo}", evento, ex.Message);
             await args.DeadLetterMessageAsync(mensaje, "DatosInvalidos", ex.Message);
         }
         catch (Exception ex)
         {
             // Por ejemplo, la base no respondió: se devuelve a la cola para reintentarlo.
-            logger.LogError(ex, "[Maqueta] Falló {Asunto}; se reintentará.", mensaje.Subject);
+            logger.LogError(ex, "[Maqueta] Falló {Evento}; se reintentará.", evento);
             await args.AbandonMessageAsync(mensaje);
         }
     }

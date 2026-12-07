@@ -5,8 +5,6 @@ namespace EstacionamientoInteligente.Application.Interfaces;
 /// <summary>Pluma de la maqueta (CU-17 desde la maqueta, CU-19, CU-20 y CU-22).</summary>
 public interface IPlumaService
 {
-    /// <summary>Apertura manual: abre sin validar reglas y deja registrado quién la abrió.</summary>
-    Task AbrirManualAsync(Guid administradorId, string? motivo);
 
     Task<EstadoPlumaDto> ObtenerEstadoAsync();
 

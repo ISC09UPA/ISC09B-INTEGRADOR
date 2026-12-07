@@ -96,13 +96,6 @@ Content-Type: application/json
 { "placa": "ABC-123-A", "tipo": "Carro", "fotoBlob": "escaner/2026/10/27/ejemplo.jpg" }
 
 ###
-POST {{base}}/pluma/abrir
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{ "motivo": "Apertura manual de prueba" }
-
-###
 GET {{base}}/pluma/estado
 Authorization: Bearer {{token}}
 
