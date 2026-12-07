@@ -18,6 +18,10 @@ builder.Services.AddControllers()
     // Los enums viajan como texto ("Libre", "Carro") y no como números.
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
+// La documentación (/openapi y /scalar) lee estas opciones y no las de AddControllers:
+// sin esto los ejemplos mostrarían los enums como números ("rol": 1).
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
 builder.Services.AddRouting(o => o.LowercaseUrls = true);
 builder.Services.AddOpenApi();
 
