@@ -1,14 +1,19 @@
 using EstacionamientoInteligente.Application.Interfaces.Externos;
 using EstacionamientoInteligente.Domain.DAOs;
+using EstacionamientoInteligente.Infrastructure.Azure.Blob;
+using EstacionamientoInteligente.Infrastructure.Azure.ServiceBus;
+using EstacionamientoInteligente.Infrastructure.Azure.Vision;
 using EstacionamientoInteligente.Infrastructure.DAOs;
 using EstacionamientoInteligente.Infrastructure.Data;
 using EstacionamientoInteligente.Infrastructure.Locales;
 using EstacionamientoInteligente.Infrastructure.Seguridad;
 using EstacionamientoInteligente.Infrastructure.Tareas;
+using Azure.Messaging.ServiceBus;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace EstacionamientoInteligente.Infrastructure;
 
@@ -62,11 +67,43 @@ public static class DependencyInjection
         // Semilla del administrador (ver InicializadorBaseDatos).
         services.Configure<OpcionesAdministrador>(configuration.GetSection(OpcionesAdministrador.Seccion));
 
-        // Servicios externos. Mientras no existan los de Azure (Fase 4) se usan versiones locales.
+        // Servicios externos: cada uno usa Azure si su llave está configurada (user-secrets o Azure);
+        // si no, una versión local para poder trabajar sin la nube.
         services.AddHttpContextAccessor();
-        services.AddSingleton<IAlmacenFotos, AlmacenFotosLocal>();
-        services.AddSingleton<ILectorPlacas, LectorPlacasSinAzure>();
-        services.AddSingleton<IComandosMaqueta, ComandosMaquetaLocal>();
+
+        services.Configure<OpcionesBlob>(configuration.GetSection(OpcionesBlob.Seccion));
+        if (Configurado(configuration, $"{OpcionesBlob.Seccion}:ConnectionString"))
+            services.AddSingleton<IAlmacenFotos, AlmacenFotosBlob>();
+        else
+            services.AddSingleton<IAlmacenFotos, AlmacenFotosLocal>();
+
+        // Vision: Computer Vision lee la placa y Custom Vision (opcional) el tipo de vehículo.
+        services.Configure<OpcionesComputerVision>(configuration.GetSection(OpcionesComputerVision.Seccion));
+        services.Configure<OpcionesCustomVision>(configuration.GetSection(OpcionesCustomVision.Seccion));
+        var vision = configuration.GetSection(OpcionesComputerVision.Seccion).Get<OpcionesComputerVision>() ?? new();
+        var custom = configuration.GetSection(OpcionesCustomVision.Seccion).Get<OpcionesCustomVision>() ?? new();
+        if (vision.Configurado || custom.Configurado)
+        {
+            services.AddHttpClient(nameof(LectorPlacasAzure), c => c.Timeout = TimeSpan.FromSeconds(15));
+            services.AddSingleton<ILectorPlacas, LectorPlacasAzure>();
+        }
+        else
+        {
+            services.AddSingleton<ILectorPlacas, LectorPlacasSinAzure>();
+        }
+        // Service Bus: comandos a la Pi (comandos-maqueta) y escucha de sus eventos (eventos-maqueta).
+        services.Configure<OpcionesServiceBus>(configuration.GetSection(OpcionesServiceBus.Seccion));
+        if (Configurado(configuration, $"{OpcionesServiceBus.Seccion}:ConnectionString"))
+        {
+            services.AddSingleton(sp => new ServiceBusClient(
+                sp.GetRequiredService<IOptions<OpcionesServiceBus>>().Value.ConnectionString));
+            services.AddSingleton<IComandosMaqueta, ComandosMaquetaServiceBus>();
+            services.AddHostedService<ConsumidorEventosMaqueta>();
+        }
+        else
+        {
+            services.AddSingleton<IComandosMaqueta, ComandosMaquetaLocal>();
+        }
         // INotificadorTiempoReal no va aquí: lo registra la API porque usa su hub de SignalR.
 
         // Procesos en segundo plano.
@@ -74,4 +111,8 @@ public static class DependencyInjection
 
         return services;
     }
+
+    /// <summary>True si la clave tiene un valor; así se decide entre Azure y la versión local.</summary>
+    private static bool Configurado(IConfiguration configuration, string clave) =>
+        !string.IsNullOrWhiteSpace(configuration[clave]);
 }

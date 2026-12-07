@@ -206,6 +206,14 @@ La Raspberry no usa la API HTTP. Sube la foto a Blob Storage (contenedor `fotos-
 
 `solicitudId` viaja también como `CorrelationId`. Así la Pi sabe a qué foto corresponde cada respuesta.
 
+Para quien programe la Pi:
+- El tipo de mensaje va en `Subject` y el cuerpo es JSON en camelCase. Ejemplo: `Subject = "cajon.cambio"`, cuerpo `{"cajon": 1, "ocupado": true, "fecha": "2026-12-07T19:17:31Z"}`.
+- Las fechas van en UTC (terminan en `Z`). Si no se manda `fecha`, el backend usa la hora en que llegó el mensaje.
+- La foto de `pluma.vehiculo` se sube antes al contenedor `fotos-placas`, y `fotoBlob` es su nombre dentro del contenedor (por ejemplo `pi/2026-12-07/183012.jpg`).
+- Los mensajes de `comandos-maqueta` caducan en 1 minuto. Si la Pi estaba apagada, no recibe órdenes viejas.
+- Un mensaje mal formado, con datos inválidos (por ejemplo, el cajón 9) o con un `Subject` desconocido se manda directo a la cola de mensajes muertos (dead-letter) con el motivo, y no frena a los demás.
+- Solo debe haber **una** API escuchando `eventos-maqueta`. Si dos APIs con la llave de Service Bus están prendidas, se reparten los mensajes entre ellas.
+
 ---
 
 ## 7. Reglas de entrada y salida (`ReglasAcceso`)
