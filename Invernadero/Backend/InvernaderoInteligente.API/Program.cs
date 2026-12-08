@@ -57,6 +57,7 @@ builder.Services.AddHttpClient<IMachinLearningService, MachinLearningService>();
 builder.Services.AddScoped<IProcesarLecturasService, ProcesarLecturasService>();
 
 builder.Services.AddScoped<IPrediccionRiegoRepository, PrediccionRiegoRepository>();
+builder.Services.AddScoped<ILecturaRepository, LecturaRepository>();
 builder.Services.AddScoped<IClasificacionImagenRepository, ClasificacionImagenRepository>();
 builder.Services.AddScoped<IRiegoRepository, RiegoRepository>();
 builder.Services.AddScoped<IWateringService, WateringService>();
@@ -95,6 +96,7 @@ try
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await DbInitializer.EnsureTablasNuevasAsync(db);
         await DbInitializer.EnsureDatosSemillaAsync(db);
+        await DbInitializer.EnsureSensoresAsync(db);
     }
 }
 catch (Exception ex)

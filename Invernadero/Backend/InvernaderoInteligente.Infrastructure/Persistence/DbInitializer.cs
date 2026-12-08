@@ -91,6 +91,90 @@ public static class DbInitializer
     }
 
     /// <summary>
+    /// Garantiza el catálogo de sensores que consume el flujo de lecturas:
+    /// tipos de sensor (Temperatura=1, Humedad Ambiente=2, Humedad Suelo=3,
+    /// Luminosidad=4), un cultivo/especie/maceta genéricos y un sensor por tipo
+    /// con `codigo_hardware` estable (usado por LecturaRepository).
+    /// Idempotente: si ya existen no hace nada.
+    /// </summary>
+    public static async Task EnsureSensoresAsync(AppDbContext context)
+    {
+        var tipos = new (string Nombre, string Unidad)[]
+        {
+            ("Temperatura", "°C"),
+            ("Humedad Ambiente", "%"),
+            ("Humedad Suelo", "%"),
+            ("Luminosidad", "lux"),
+        };
+        foreach (var (nombre, unidad) in tipos)
+        {
+            if (!await context.TipoSensores.AnyAsync(t => t.nombre == nombre))
+            {
+                context.TipoSensores.Add(new TipoSensor
+                {
+                    nombre = nombre,
+                    unidad_Medida = unidad,
+                    fecha_Despliegue = DateTime.UtcNow,
+                });
+            }
+        }
+        await context.SaveChangesAsync();
+
+        var cultivo = await context.Cultivos.FirstOrDefaultAsync(c => c.nombre == "Tomate");
+        if (cultivo is null)
+        {
+            cultivo = new Cultivo { nombre = "Tomate", humedad_Min = 40, humedad_Max = 70 };
+            context.Cultivos.Add(cultivo);
+            await context.SaveChangesAsync();
+        }
+
+        var especie = await context.Especies.FirstOrDefaultAsync(e => e.nombre == "Tomate");
+        if (especie is null)
+        {
+            especie = new Especie { nombre = "Tomate" };
+            context.Especies.Add(especie);
+            await context.SaveChangesAsync();
+        }
+
+        var maceta = await context.Macetas.FirstOrDefaultAsync(m => m.etiqueta == "Maceta 1");
+        if (maceta is null)
+        {
+            maceta = new Maceta
+            {
+                id_Cultivo = cultivo.id_Cultivo,
+                id_Planta = especie.id_Planta,
+                etiqueta = "Maceta 1",
+                Fecha_Siembra = DateTime.UtcNow,
+            };
+            context.Macetas.Add(maceta);
+            await context.SaveChangesAsync();
+        }
+
+        var sensores = new (string Codigo, string TipoNombre)[]
+        {
+            ("temp-01", "Temperatura"),
+            ("amb-01", "Humedad Ambiente"),
+            ("suelo-01", "Humedad Suelo"),
+            ("lux-01", "Luminosidad"),
+        };
+        foreach (var (codigo, tipoNombre) in sensores)
+        {
+            if (await context.Sensores.AnyAsync(s => s.codigo_hardware == codigo))
+                continue;
+
+            var tipo = await context.TipoSensores.FirstAsync(t => t.nombre == tipoNombre);
+            context.Sensores.Add(new Sensor
+            {
+                id_T_Sensor = tipo.id_T_Sensor,
+                id_Maceta = maceta.id_Maceta,
+                codigo_hardware = codigo,
+                estado = DateTime.UtcNow,
+            });
+        }
+        await context.SaveChangesAsync();
+    }
+
+    /// <summary>
     /// Garantiza que exista al menos un usuario administrador para poder
     /// probar los permisos diferenciados. Solo para entornos de desarrollo;
     /// en producción el rol se asigna por otro mecanismo.
