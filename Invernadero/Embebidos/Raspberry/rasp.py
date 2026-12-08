@@ -1,7 +1,6 @@
 import os
 import json
 import time
-import re
 import threading
 from datetime import datetime
 from azure.storage.blob import BlobServiceClient
@@ -12,9 +11,9 @@ import serial
 PUERTO_SERIAL = '/dev/ttyUSB0'
 BAUD_RATE = 115200
 
-CONNECTION_STRING = ""
 # Debe coincidir con AzureBlob:ContainerName del backend (appsettings.json).
-CONTAINER_NAME = "blobstorage"
+CONNECTION_STRING = ""
+CONTAINER_NAME = "tsukkistorage"
 
 SB_CONNECTION_STRING = ""
 SB_QUEUE_NAME = "lecturas"
@@ -26,76 +25,86 @@ SB_QUEUE_COMANDOS = "comando"
 
 INTERVALO_ENVIO_SB = 180          # 3 minutos
 
+# Puerto serial compartido entre el hilo de lectura y el de comandos
+puerto_serial = None
+puerto_lock = threading.Lock()
+
 # Buffer compartido entre el hilo serial y el hilo de envío
 buffer_lecturas = []
 buffer_lock = threading.Lock()
 
-# Puerto serial compartido (lectura de sensores + escritura de comandos)
-puerto_serial = None
-puerto_lock = threading.Lock()
-
 
 def abrir_puerto():
+    """Abre el puerto serial y deja el ESP32 arrancando en modo normal."""
     global puerto_serial
     try:
         puerto_serial = serial.Serial(PUERTO_SERIAL, BAUD_RATE, timeout=1)
+
+        # IMPORTANTE: el CP2102 tiene RTS/DTR conectados a IO0/EN del ESP32.
+        # RTS alto  -> IO0 bajo -> modo download (no arranca).
+        # RTS bajo  -> IO0 alto -> boot normal.
+        # Dejamos RTS bajo y damos un pulso de reset en DTR para arrancar limpio.
+        puerto_serial.rts = False
+        puerto_serial.dtr = True
+        time.sleep(0.1)
+        puerto_serial.dtr = False
         puerto_serial.flush()
+
         print(f"Puerto serial abierto en {PUERTO_SERIAL}.")
     except Exception as e:
         print(f"[ERROR SERIAL] No se pudo abrir el puerto: {e}")
 
 
-def escribir_comando(linea):
-    """Escribe una línea de comando al ESP32 por el puerto serial."""
+def escribir_comando(caracter):
+    """Escribe un carácter de comando al ESP32 (u=luces on, o=luces off, r=regar)."""
     with puerto_lock:
         if puerto_serial is None:
             print("[ERROR SERIAL] No hay puerto para escribir el comando.")
             return
         try:
-            puerto_serial.write((linea + "\n").encode("utf-8"))
+            puerto_serial.write(caracter.encode("utf-8"))
             puerto_serial.flush()
-            print(f"[COMANDO] -> {linea}")
+            print(f"[COMANDO] -> {caracter}")
         except Exception as e:
             print(f"[ERROR SERIAL] No se pudo escribir el comando: {e}")
 
 
-def parsear_reporte(lineas):
-    texto = "\n".join(lineas)
+def parsear_linea(linea):
+    """Convierte una linea JSON del ESP32 al formato que espera el backend.
 
-    resultado_temperatura = re.search(
-        r"^\s*Temperatura\s*:\s*([\d.,]+)\s*°C",
-        texto,
-        re.IGNORECASE | re.MULTILINE,
-    )
-    temperatura = (
-        float(resultado_temperatura.group(1).replace(",", "."))
-        if resultado_temperatura
-        else None
-    )
-    resultado_nivel = re.search(r"^\s*Nivel\s*:\s*(.+?)\s*$", texto, re.IGNORECASE | re.MULTILINE)
-    if not resultado_nivel:
-        raise ValueError("No encontré el dato: Nivel del tanque")
-    nivel_tanque = resultado_nivel.group(1).strip().upper()
+    El ESP32 imprime una linea JSON cada 5 s:
+      {"temp":21.8,"hum_amb":37.7,"nivel":"ALTO","suelo":[90,90,90,77], ...}
+    Devuelve None si la linea no es un JSON valido (banner, [RIEGO]...).
+    """
+    try:
+        datos = json.loads(linea)
+    except (ValueError, TypeError):
+        return None
 
-    sensores = []
-    for i in range(1, 5):
-        resultado_humedad = re.search(
-            rf"^\s*Sensor\s*{i}\b.*?\bHumedad\s*:\s*([\d.,]+)\s*%",
-            texto,
-            re.IGNORECASE | re.MULTILINE,
-        )
-        if not resultado_humedad:
-            raise ValueError(f"No encontré la humedad del Sensor {i}")
-        sensores.append({
-            "maceta": f"Sensor {i}",
-            "humedad": float(resultado_humedad.group(1).replace(",", ".")),
-        })
+    if not isinstance(datos, dict) or "suelo" not in datos or "nivel" not in datos:
+        return None
+
+    suelo = datos.get("suelo") or []
+    macetas = []
+    for i, humedad in enumerate(suelo[:4], start=1):
+        try:
+            h = float(humedad)
+        except (TypeError, ValueError):
+            h = 0.0
+        macetas.append({"maceta": f"Sensor {i}", "humedad": h})
+
+    temp = datos.get("temp")
+    try:
+        temperatura = float(temp) if temp is not None else None
+    except (TypeError, ValueError):
+        temperatura = None
 
     return {
         "dispositivo": "invernadero-01",
         "temperaturaC": temperatura,
-        "nivelTanque": nivel_tanque,
-        "macetas": sensores,
+        "nivelTanque": str(datos.get("nivel", "")).strip().upper(),
+        "humedadAmbiente": datos.get("hum_amb"),
+        "macetas": macetas,
     }
 
 
@@ -105,31 +114,26 @@ def escuchar_serial():
         print("[ERROR SERIAL] No se pudo abrir el puerto.")
         return
 
-    bloque = []
     try:
         while True:
             linea = puerto_serial.readline().decode("utf-8", errors="ignore").strip()
-
-            if "====" in linea:
-                if bloque:
-                    try:
-                        lectura = parsear_reporte(bloque)
-                        with buffer_lock:
-                            buffer_lecturas.append(lectura)
-                        print("[LECTURA]", lectura)
-                    except ValueError as e:
-                        print(f"[ERROR SERIAL] {e}")
-                    bloque.clear()
+            if not linea:
                 continue
 
-            if linea:
-                bloque.append(linea)
+            lectura = parsear_linea(linea)
+            if lectura is None:
+                continue
+
+            with buffer_lock:
+                buffer_lecturas.append(lectura)
+            print("[LECTURA]", lectura)
+
     except Exception as e:
         print(f"[ERROR SERIAL] Lectura interrumpida: {e}")
 
 
 def enviar_a_service_bus():
-    """Cada INTERVALO_ENVIO_SB segundos manda lo acumulado como UN solo mensaje."""
+    """Cada INTERVALO_ENVIO_SB segundos manda lo acumulado como mensajes."""
     print("Iniciando envío periódico a Service Bus...")
     while True:
         time.sleep(INTERVALO_ENVIO_SB)
@@ -152,12 +156,20 @@ def enviar_a_service_bus():
             print(f"[SERVICE BUS] Enviadas {len(lote)} lecturas.")
         except Exception as e:
             print(f"[ERROR SERVICE BUS] {e}")
+            # Si falla, devolvemos las lecturas al buffer para no perderlas
             with buffer_lock:
                 buffer_lecturas[:0] = lote
 
 
 def escuchar_comandos():
-    """Recibe comandos de la cola "comando" y los reenvía al ESP32 por serial."""
+    """Recibe comandos de la cola "comando" y los reenvía al ESP32 por serial.
+
+    El backend manda un JSON tipo:
+      {"Dispositivo":"invernadero-01","Comando":"LUZ","Valor":"ON"}
+    Se traduce al protocolo del ESP32 (un solo carácter):
+      LUZ/ON  -> 'u' (luzOnApp)      LUZ/OFF -> 'o' (luzOffApp)
+      RIEGO   -> 'r' (regarDesdeApp)
+    """
     conn = SB_COMANDOS_CONNECTION_STRING or SB_CONNECTION_STRING
     if not conn:
         print("[COMANDOS] Sin connection string; no se escuchan comandos.")
@@ -172,15 +184,17 @@ def escuchar_comandos():
                     for mensaje in mensajes:
                         try:
                             datos = json.loads(str(mensaje))
-                            comando = str(datos.get("comando", "")).upper()
-                            valor = str(datos.get("valor", "")).upper()
+                            comando = str(datos.get("Comando", datos.get("comando", ""))).upper()
+                            valor = str(datos.get("Valor", datos.get("valor", ""))).upper()
 
                             if comando == "LUZ":
-                                escribir_comando(f"LUZ:{valor}")
-                            elif comando == "VENTANA":
-                                escribir_comando(f"VENTANA:{valor}")
+                                escribir_comando("u" if valor == "ON" else "o")
                             elif comando == "RIEGO":
-                                escribir_comando(f"RIEGO:{valor}")
+                                escribir_comando("r")
+                            elif comando == "DETENER":
+                                print("[COMANDO] DETENER ignorado (el ESP32 riega un tiempo fijo).")
+                            elif comando == "VENTANA":
+                                print("[COMANDO] VENTANA ignorado (sin control de ventana en el ESP32).")
                             else:
                                 print(f"[COMANDO] Desconocido: {comando}")
 
@@ -201,7 +215,7 @@ def tomar_y_subir_foto():
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     nombre_archivo = f"foto_{timestamp}.jpg"
 
-    comando_camara = f"libcamera-still -o {nombre_archivo} --width 1280 --height 720 --nopreview"
+    comando_camara = f"rpicam-still -o {nombre_archivo} --width 1280 --height 720 --nopreview"
     resultado = os.system(comando_camara)
 
     if resultado != 0:
@@ -225,11 +239,9 @@ def tomar_y_subir_foto():
             os.remove(nombre_archivo)
 
 
-# Bucle para programar las 10 fotos por hora (cada 360 segundos / 6 minutos)
+# Bucle para programar las fotos (cada 360 segundos / 6 minutos)
 def bucle_camara():
-    # 360 s * 10 veces = 10 veces por hora
-    # 180 s * 10 veces = 10 veces por 30 min
-    intervalo_segundos = 180
+    intervalo_segundos = 360
 
     print("Iniciando servicio de cámara y subida a Azure...")
     while True:

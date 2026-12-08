@@ -11,7 +11,7 @@ BAUD_RATE = 115200
 
 CONNECTION_STRING = ""
 # Debe coincidir con AzureBlob:ContainerName del backend (appsettings.json).
-CONTAINER_NAME = "blobstorage"
+CONTAINER_NAME = "tsukkistorage"
 
 #Función para leer el puerto serial (Corre en segundo plano continuamente)
 def escuchar_serial():

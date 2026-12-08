@@ -84,7 +84,6 @@ export const RANGOS_IDEALES = {
   suelo: { min: 40, max: 80, unidad: '%' },
   temperatura: { min: 18, max: 30, unidad: '°C' },
   ambiente: { min: 40, max: 70, unidad: '%' },
-  luminosidad: { min: 5000, max: 30000, unidad: 'lux' },
 };
 
 /** Configuración y estado del riego. */

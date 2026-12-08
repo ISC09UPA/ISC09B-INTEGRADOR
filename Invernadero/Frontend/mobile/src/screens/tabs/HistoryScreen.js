@@ -18,7 +18,6 @@ import {
 } from '../../components';
 import { ESTADISTICAS_HISTORIAL } from '../../data/mock';
 import { colors, radii, spacing, typography } from '../../theme';
-import { luxCompacto } from '../../utils/formatters';
 
 const PERIODOS = [
   { label: '24 h', value: '24h' },
@@ -48,13 +47,6 @@ const TARJETAS = [
     color: colors.ambient,
     valorActual: (v) => `${v} %`,
     formatoEstadistica: (v) => `${Math.round(v)}%`,
-  },
-  {
-    clave: 'luminosidad',
-    nombre: 'Luminosidad',
-    color: colors.light,
-    valorActual: (v) => `${luxCompacto(v)}k lux`,
-    formatoEstadistica: (v) => luxCompacto(v),
   },
 ];
 
