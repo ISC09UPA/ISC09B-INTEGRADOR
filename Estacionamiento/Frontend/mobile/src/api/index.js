@@ -78,6 +78,8 @@ export const escaner = {
       const blob = await (await fetch(fotoUri)).blob();
       formulario.append('foto', blob, nombre);
     } else {
+      // { uri } solo funciona con el fetch de React Native. El fetch que Expo instala por
+      // defecto no lo acepta, por eso eas.json pone EXPO_PUBLIC_USE_RN_FETCH=1.
       formulario.append('foto', { uri: fotoUri, name: nombre, type: tipoContenido });
     }
     return pedir('POST', '/api/escaner/analizar', { formulario });
