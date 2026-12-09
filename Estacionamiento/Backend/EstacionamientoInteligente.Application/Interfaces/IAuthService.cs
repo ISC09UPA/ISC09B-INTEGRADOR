@@ -16,4 +16,16 @@ public interface IAuthService
 
     /// <param name="usuarioId">El id que viene en el token del usuario que consulta.</param>
     Task<UsuarioDto> ObtenerPerfilAsync(Guid usuarioId);
+
+    /// <summary>
+    /// Manda por correo un código de 6 dígitos que vence en 15 minutos. Si el correo no tiene cuenta
+    /// no hace nada pero responde igual, para no revelar qué correos están registrados.
+    /// </summary>
+    Task SolicitarRecuperacionAsync(SolicitarRecuperacionRequest request);
+
+    /// <summary>
+    /// Cambia la contraseña si el código es correcto. Si el código es incorrecto, venció o ya se
+    /// intentó 5 veces, lanza <c>ExcepcionDominio</c> (400).
+    /// </summary>
+    Task RestablecerContrasenaAsync(RestablecerContrasenaRequest request);
 }

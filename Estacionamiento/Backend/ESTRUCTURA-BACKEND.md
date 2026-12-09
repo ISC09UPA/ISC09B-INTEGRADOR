@@ -127,6 +127,8 @@ Roles: 👤 usuario · 🛠 administrador · ✅ ambos.
 | `POST /api/auth/login` | público | Pantalla 1. Recibe `{correo, contrasena, rol}` y devuelve `{token, nombre, rol}`. Si el rol elegido no es el del usuario, responde error. |
 | `POST /api/auth/registro` | público | Crea una cuenta con rol usuario. |
 | `GET /api/auth/yo` | ✅ | Datos del usuario y sus placas ("Hola, Vane" y Perfil). |
+| `POST /api/auth/recuperar` | público | "¿Olvidaste tu contraseña?" paso 1: `{correo}`. Manda un código de 6 dígitos por correo (vence en 15 min). Siempre responde 204, exista o no la cuenta. |
+| `POST /api/auth/restablecer` | público | Paso 2: `{correo, codigo, nuevaContrasena}`. 400 si el código es incorrecto, venció o ya se intentó 5 veces. |
 
 ### Cajones
 | Método y ruta | Rol | Descripción |
@@ -244,6 +246,7 @@ Detalles:
 | Custom Vision | `Azure/CustomVision/`, por HTTP (el SDK está obsoleto) | El tipo queda como `Desconocido`. |
 | Service Bus | `Azure/ServiceBus/` | El consumidor no arranca y los comandos solo se escriben en el log. |
 | Azure SignalR Service | `Program.cs` (`AddAzureSignalR`) | Se usa SignalR local. |
+| Azure Communication Services (Email) | `Azure/Correo/` (`ColaCorreos` los manda en segundo plano) | Los correos se escriben en la consola de la API (ahí sale el código de recuperación). |
 
 **Estadísticas:** las gráficas de la app se calculan con la base de datos. Azure Monitor no se usa (el equipo no lo contempla).
 

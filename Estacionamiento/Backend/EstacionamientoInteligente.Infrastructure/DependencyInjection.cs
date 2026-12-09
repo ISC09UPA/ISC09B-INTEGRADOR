@@ -1,6 +1,7 @@
 using EstacionamientoInteligente.Application.Interfaces.Externos;
 using EstacionamientoInteligente.Domain.DAOs;
 using EstacionamientoInteligente.Infrastructure.Azure.Blob;
+using EstacionamientoInteligente.Infrastructure.Azure.Correo;
 using EstacionamientoInteligente.Infrastructure.Azure.ServiceBus;
 using EstacionamientoInteligente.Infrastructure.Azure.Vision;
 using EstacionamientoInteligente.Infrastructure.DAOs;
@@ -104,6 +105,18 @@ public static class DependencyInjection
         {
             services.AddSingleton<IComandosMaqueta, ComandosMaquetaLocal>();
         }
+        // Correos (Azure Communication Services · Email): bienvenida, inicio de sesión y recuperar contraseña.
+        // Se mandan en segundo plano desde ColaCorreos; sin la llave solo se escriben en la consola.
+        services.Configure<OpcionesCorreo>(configuration.GetSection(OpcionesCorreo.Seccion));
+        if (Configurado(configuration, $"{OpcionesCorreo.Seccion}:ConnectionString"))
+            services.AddSingleton<ITransporteCorreo, TransporteCorreoAzure>();
+        else
+            services.AddSingleton<ITransporteCorreo, TransporteCorreoLocal>();
+        services.AddSingleton<ColaCorreos>();
+        services.AddSingleton<IEnviadorCorreos>(sp => sp.GetRequiredService<ColaCorreos>());
+        services.AddHostedService(sp => sp.GetRequiredService<ColaCorreos>());
+        services.AddSingleton<IAlmacenCodigosRecuperacion, AlmacenCodigosEnMemoria>();
+
         // INotificadorTiempoReal no va aquí: lo registra la API porque usa su hub de SignalR.
 
         // Procesos en segundo plano.

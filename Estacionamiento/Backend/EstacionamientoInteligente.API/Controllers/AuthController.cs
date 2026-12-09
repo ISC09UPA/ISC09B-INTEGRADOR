@@ -37,4 +37,30 @@ public class AuthController(IAuthService auth) : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<UsuarioDto>> Yo() =>
         Ok(await auth.ObtenerPerfilAsync(User.ObtenerId()));
+
+    /// <summary>"¿Olvidaste tu contraseña?", paso 1: manda un código de 6 dígitos al correo. Público.</summary>
+    /// <remarks>
+    /// Siempre responde 204, exista o no la cuenta, para no revelar qué correos están registrados.
+    /// El código vence en 15 minutos; si se pide otro antes de 1 minuto, no se manda.
+    /// </remarks>
+    [HttpPost("recuperar")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Recuperar(SolicitarRecuperacionRequest request)
+    {
+        await auth.SolicitarRecuperacionAsync(request);
+        return NoContent();
+    }
+
+    /// <summary>"¿Olvidaste tu contraseña?", paso 2: cambia la contraseña con el código del correo. Público.</summary>
+    /// <response code="400">El código no es válido, venció o ya se intentó 5 veces; o la contraseña tiene menos de 8 caracteres.</response>
+    [HttpPost("restablecer")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Restablecer(RestablecerContrasenaRequest request)
+    {
+        await auth.RestablecerContrasenaAsync(request);
+        return NoContent();
+    }
 }

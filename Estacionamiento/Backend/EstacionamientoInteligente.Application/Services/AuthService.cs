@@ -14,6 +14,8 @@ public class AuthService(
     IUnidadDeTrabajo unidadDeTrabajo,
     IHasherContrasenas hasher,
     IGeneradorToken generadorToken,
+    IEnviadorCorreos correos,
+    IAlmacenCodigosRecuperacion codigos,
     TimeProvider reloj) : IAuthService
 {
     /// <summary>
@@ -21,6 +23,11 @@ public class AuthService(
     /// para no darle pistas a quien intenta adivinar cuentas.
     /// </summary>
     private const string MensajeCredencialesInvalidas = "Correo, contraseña o rol incorrectos.";
+
+    private const string MensajeCodigoInvalido = "El código no es válido o ya venció. Pide uno nuevo.";
+    public const int MinutosCodigo = 15;
+    private const int IntentosMaximos = 5;
+    private static readonly TimeSpan EsperaEntreCodigos = TimeSpan.FromSeconds(60);
 
     public async Task<TokenResponse> IniciarSesionAsync(LoginRequest request)
     {
@@ -33,6 +40,8 @@ public class AuthService(
         {
             throw new ExcepcionNoAutenticado(MensajeCredencialesInvalidas);
         }
+
+        correos.Encolar(PlantillasCorreo.InicioSesion(usuario.Nombre, usuario.Correo, usuario.Rol, reloj.GetUtcNow().UtcDateTime));
 
         // Se vuelve a leer con sus vehículos para devolver las placas en la respuesta.
         var completo = await usuarios.ObtenerPorIdAsync(usuario.Id) ?? usuario;
@@ -56,7 +65,57 @@ public class AuthService(
         usuarios.Agregar(usuario);
         await unidadDeTrabajo.GuardarCambiosAsync();
 
+        correos.Encolar(PlantillasCorreo.Bienvenida(usuario.Nombre, usuario.Correo));
+
         return CrearRespuesta(usuario);
+    }
+
+    public async Task SolicitarRecuperacionAsync(SolicitarRecuperacionRequest request)
+    {
+        var correo = Usuario.NormalizarCorreo(request.Correo);
+        var usuario = await usuarios.ObtenerPorCorreoAsync(correo);
+        if (usuario is null)
+            return; // Sin cuenta: se responde igual, sin mandar nada.
+
+        var ahora = reloj.GetUtcNow().UtcDateTime;
+
+        // Si acaba de pedir uno, no se manda otro (evita llenarle la bandeja a alguien).
+        if (codigos.Obtener(correo) is { } previo && ahora - previo.Creado < EsperaEntreCodigos)
+            return;
+
+        var codigo = System.Security.Cryptography.RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+        codigos.Guardar(correo, new CodigoRecuperacion(hasher.Hashear(codigo), ahora, ahora.AddMinutes(MinutosCodigo), 0));
+
+        correos.Encolar(PlantillasCorreo.CodigoRecuperacion(usuario.Nombre, usuario.Correo, codigo, MinutosCodigo));
+    }
+
+    public async Task RestablecerContrasenaAsync(RestablecerContrasenaRequest request)
+    {
+        var correo = Usuario.NormalizarCorreo(request.Correo);
+        var ahora = reloj.GetUtcNow().UtcDateTime;
+
+        var guardado = codigos.Obtener(correo);
+        if (guardado is null || guardado.Expira < ahora || guardado.Intentos >= IntentosMaximos)
+        {
+            if (guardado is not null)
+                codigos.Quitar(correo);
+            throw new ExcepcionDominio(MensajeCodigoInvalido);
+        }
+
+        if (!hasher.Verificar(request.Codigo.Trim(), guardado.Hash))
+        {
+            codigos.Guardar(correo, guardado with { Intentos = guardado.Intentos + 1 });
+            throw new ExcepcionDominio(MensajeCodigoInvalido);
+        }
+
+        var usuario = await usuarios.ObtenerPorCorreoAsync(correo)
+            ?? throw new ExcepcionDominio(MensajeCodigoInvalido);
+
+        usuario.CambiarContrasena(hasher.Hashear(request.NuevaContrasena));
+        await unidadDeTrabajo.GuardarCambiosAsync();
+        codigos.Quitar(correo); // un código sirve una sola vez
+
+        correos.Encolar(PlantillasCorreo.ContrasenaCambiada(usuario.Nombre, usuario.Correo, ahora));
     }
 
     public async Task<UsuarioDto> ObtenerPerfilAsync(Guid usuarioId)
