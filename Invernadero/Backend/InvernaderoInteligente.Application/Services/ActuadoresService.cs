@@ -45,6 +45,24 @@ public sealed class ActuadoresService : IActuadoresService
         return AEstado(config);
     }
 
+    public async Task<ActuadoresEstadoDto> AlternarBombaAsync(bool encendida, CancellationToken ct = default)
+    {
+        var config = await _riego.ObtenerConfiguracionAsync(ct);
+
+        if (encendida && config.bombaEstado == "desconectada")
+            throw new InvalidOperationException("La bomba está desconectada.");
+
+        await _bus.EnviarComandoAsync(
+            new ComandoDto(Dispositivo, "BOMBA", encendida ? "ON" : "OFF"),
+            ct);
+
+        config.bombaEstado = encendida ? "regando" : "ready";
+        config.segundosRestantes = 0;
+        await _riego.GuardarConfiguracionAsync(config, ct);
+
+        return AEstado(config);
+    }
+
     private static ActuadoresEstadoDto AEstado(ConfiguracionRiego config) => new(
         config.focoEncendido,
         config.ventanasAbiertas,

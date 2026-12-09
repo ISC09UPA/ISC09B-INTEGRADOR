@@ -70,6 +70,13 @@ public class ImagesController : ControllerBase
         return Ok(ultimas.FirstOrDefault());
     }
 
+    [HttpGet("classifications")]
+    public async Task<IActionResult> Classifications([FromQuery] int cantidad = 20, CancellationToken ct = default)
+    {
+        var lista = await _clasificaciones.ObtenerListaAsync(cantidad, ct);
+        return Ok(lista);
+    }
+
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {

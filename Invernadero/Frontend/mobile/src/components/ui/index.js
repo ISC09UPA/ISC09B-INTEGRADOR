@@ -19,3 +19,4 @@ export { default as SectionHeader } from './SectionHeader';
 export { default as TextField } from './TextField';
 export { default as ErrorBanner } from './ErrorBanner';
 export { default as Toast } from './Toast';
+export { default as ClassificationCard } from './ClassificationCard';

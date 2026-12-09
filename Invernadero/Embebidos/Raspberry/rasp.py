@@ -55,16 +55,21 @@ def abrir_puerto():
         print(f"[ERROR SERIAL] No se pudo abrir el puerto: {e}")
 
 
-def escribir_comando(caracter):
-    """Escribe un carácter de comando al ESP32 (u=luces on, o=luces off, r=regar)."""
+def escribir_comando(comando):
+    """Escribe un comando al ESP32 (protocolo de texto del firmware v3).
+
+    Ejemplos: "LUZ:ON\\n", "LUZ:OFF\\n", "BOMBA:ON\\n", "RIEGO:30\\n",
+    "DETENER\\n". El firmware también acepta los caracteres sueltos del
+    protocolo v2 (u=luces on, o=luces off, r=regar) por compatibilidad.
+    """
     with puerto_lock:
         if puerto_serial is None:
             print("[ERROR SERIAL] No hay puerto para escribir el comando.")
             return
         try:
-            puerto_serial.write(caracter.encode("utf-8"))
+            puerto_serial.write(comando.encode("utf-8"))
             puerto_serial.flush()
-            print(f"[COMANDO] -> {caracter}")
+            print(f"[COMANDO] -> {comando!r}")
         except Exception as e:
             print(f"[ERROR SERIAL] No se pudo escribir el comando: {e}")
 
@@ -166,9 +171,11 @@ def escuchar_comandos():
 
     El backend manda un JSON tipo:
       {"Dispositivo":"invernadero-01","Comando":"LUZ","Valor":"ON"}
-    Se traduce al protocolo del ESP32 (un solo carácter):
-      LUZ/ON  -> 'u' (luzOnApp)      LUZ/OFF -> 'o' (luzOffApp)
-      RIEGO   -> 'r' (regarDesdeApp)
+    Se traduce al protocolo de texto del firmware v3:
+      LUZ/ON   -> "LUZ:ON\\n"        LUZ/OFF  -> "LUZ:OFF\\n"
+      BOMBA/ON -> "BOMBA:ON\\n"      BOMBA/OFF-> "BOMBA:OFF\\n"
+      RIEGO    -> "RIEGO:<segundos>\\n" (Valor = duración en segundos)
+      DETENER  -> "DETENER\\n"
     """
     conn = SB_COMANDOS_CONNECTION_STRING or SB_CONNECTION_STRING
     if not conn:
@@ -188,11 +195,18 @@ def escuchar_comandos():
                             valor = str(datos.get("Valor", datos.get("valor", ""))).upper()
 
                             if comando == "LUZ":
-                                escribir_comando("u" if valor == "ON" else "o")
+                                escribir_comando("LUZ:ON\n" if valor == "ON" else "LUZ:OFF\n")
+                            elif comando == "BOMBA":
+                                escribir_comando("BOMBA:ON\n" if valor == "ON" else "BOMBA:OFF\n")
                             elif comando == "RIEGO":
-                                escribir_comando("r")
+                                # El backend manda la duración en Valor (segundos).
+                                try:
+                                    segundos = max(1, min(120, int(float(valor))))
+                                except (TypeError, ValueError):
+                                    segundos = 10
+                                escribir_comando(f"RIEGO:{segundos}\n")
                             elif comando == "DETENER":
-                                print("[COMANDO] DETENER ignorado (el ESP32 riega un tiempo fijo).")
+                                escribir_comando("DETENER\n")
                             elif comando == "VENTANA":
                                 print("[COMANDO] VENTANA ignorado (sin control de ventana en el ESP32).")
                             else:

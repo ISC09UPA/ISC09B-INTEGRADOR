@@ -38,4 +38,20 @@ public sealed class ClasificacionImagenRepository : IClasificacionImagenReposito
                 c.fecha_Clasificacion))
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<ClasificacionDto>> ObtenerListaAsync(
+        int cantidad = 20,
+        CancellationToken ct = default)
+    {
+        return await _context.Clasificaciones
+            .OrderByDescending(c => c.fecha_Clasificacion)
+            .Take(cantidad)
+            .Select(c => new ClasificacionDto(
+                c.id_Clasificacion,
+                c.blobName,
+                c.topTag,
+                c.topProbability,
+                c.fecha_Clasificacion))
+            .ToListAsync(ct);
+    }
 }

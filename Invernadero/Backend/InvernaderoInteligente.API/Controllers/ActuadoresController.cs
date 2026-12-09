@@ -22,6 +22,20 @@ public sealed class ActuadoresController : ControllerBase
     [HttpPost("windows")]
     public async Task<ActionResult<ActuadoresEstadoDto>> Windows([FromBody] ActuadorBoolDto request, CancellationToken ct) =>
         Ok(await _actuadores.AlternarVentanasAsync(request.Valor, ct));
+
+    [Authorize(Roles = "Administrador")]
+    [HttpPost("pump")]
+    public async Task<ActionResult<ActuadoresEstadoDto>> Pump([FromBody] ActuadorBoolDto request, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await _actuadores.AlternarBombaAsync(request.Valor, ct));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { mensaje = ex.Message });
+        }
+    }
 }
 
 public sealed record ActuadorBoolDto(bool Valor);

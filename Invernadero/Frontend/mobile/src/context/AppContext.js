@@ -25,6 +25,7 @@ import * as alertsService from '../services/alertsService';
 import * as galleryService from '../services/galleryService';
 import * as profileService from '../services/profileService';
 import * as actuatorsService from '../services/actuatorsService';
+import * as visionService from '../services/visionService';
 
 const AppContext = createContext(null);
 
@@ -60,6 +61,9 @@ const estadoInicial = {
 
   galeria: { fotos: [], fotoPlanta: null },
   galeriaCargando: true,
+
+  // Clasificaciones de Custom Vision (tabla Clasificaciones)
+  clasificaciones: [], // [{ id, blobName, topTag, topProbability, fecha }]
 
   // Riego: consumo semanal y eventos del mes seleccionado
   consumo: null, // { totalLitros, variacion, dias }
@@ -107,7 +111,7 @@ export function AppProvider({ children }) {
     const nombres = [
       'lecturas', 'riego', 'plantas', 'alertas', 'galeria', 'perfil',
       'preferencias', 'dispositivo', 'consumo', 'eventosRiego',
-      'notificaciones', 'actuadores',
+      'notificaciones', 'actuadores', 'clasificaciones',
     ];
     const resultados = await Promise.allSettled([
       sensorsService.obtenerLecturas(),
@@ -122,12 +126,14 @@ export function AppProvider({ children }) {
       wateringService.obtenerEventos(MES_MOCK),
       profileService.obtenerNotificaciones(),
       actuatorsService.obtenerActuadores(),
+      visionService.obtenerClasificaciones(),
     ]);
 
     const valor = (resultado) => (resultado.status === 'fulfilled' ? resultado.value : null);
     const [
       lecturas, riego, plantasData, alertas, galeria, perfil, preferencias,
       dispositivo, consumo, eventosRiego, notificaciones, actuadores,
+      clasificaciones,
     ] = resultados.map(valor);
 
     const fallos = nombres.filter((_, i) => resultados[i].status === 'rejected');
@@ -156,6 +162,7 @@ export function AppProvider({ children }) {
       preferencias: preferencias ?? prev.preferencias,
       notificaciones: notificaciones ?? prev.notificaciones,
       actuadores: actuadores ?? prev.actuadores,
+      clasificaciones: clasificaciones ?? prev.clasificaciones,
       conectividad: {
         ...prev.conectividad,
         raspberryEnLinea: dispositivo ? dispositivo.enLinea : prev.conectividad.raspberryEnLinea,
@@ -179,6 +186,7 @@ export function AppProvider({ children }) {
         actuadores,
         consumo,
         eventosRiego,
+        clasificaciones,
         ultimaSincronizacion: new Date(),
       }).filter(([, v]) => v !== null && v !== undefined),
     );
@@ -218,6 +226,7 @@ export function AppProvider({ children }) {
               actuadores: cache.actuadores ?? prev.actuadores,
               consumo: cache.consumo ?? prev.consumo,
               eventosRiego: cache.eventosRiego ?? prev.eventosRiego,
+              clasificaciones: cache.clasificaciones ?? prev.clasificaciones,
             }
           : {}),
       }));
@@ -361,6 +370,10 @@ export function AppProvider({ children }) {
       setState((prev) => ({
         ...prev,
         riego,
+        // El switch de bomba de Inicio debe reflejar que quedó regando.
+        actuadores: prev.actuadores
+          ? { ...prev.actuadores, bombaEstado: riego.bomba?.estado ?? prev.actuadores.bombaEstado }
+          : prev.actuadores,
         // Si el mes seleccionado coincide, el evento nuevo se antepone a la lista.
         eventosRiego:
           evento && evento.mes === prev.mesEventos ? [evento, ...prev.eventosRiego] : prev.eventosRiego,
@@ -371,7 +384,13 @@ export function AppProvider({ children }) {
     /** Detiene la bomba en pleno riego. */
     async function detenerRiego() {
       const riego = await wateringService.detenerRiego();
-      setState((prev) => ({ ...prev, riego }));
+      setState((prev) => ({
+        ...prev,
+        riego,
+        actuadores: prev.actuadores
+          ? { ...prev.actuadores, bombaEstado: riego.bomba?.estado ?? prev.actuadores.bombaEstado }
+          : prev.actuadores,
+      }));
       return riego;
     }
 
@@ -379,6 +398,27 @@ export function AppProvider({ children }) {
     async function alternarLuz(encendido) {
       const actuadores = await actuatorsService.alternarLuz(encendido);
       setState((prev) => ({ ...prev, actuadores }));
+      return actuadores;
+    }
+
+    /** Enciende o apaga la bomba de riego (modo manual). */
+    async function alternarBomba(encendida) {
+      const actuadores = await actuatorsService.alternarBomba(encendida);
+      setState((prev) => ({
+        ...prev,
+        actuadores,
+        // Mantiene sincronizada la tarjeta de la bomba en la pantalla de riego.
+        riego: prev.riego
+          ? {
+              ...prev.riego,
+              bomba: {
+                ...prev.riego.bomba,
+                estado: actuadores.bombaEstado,
+                segundosRestantes: 0,
+              },
+            }
+          : prev.riego,
+      }));
       return actuadores;
     }
 
@@ -520,6 +560,7 @@ export function AppProvider({ children }) {
       iniciarRiego,
       detenerRiego,
       alternarLuz,
+      alternarBomba,
       cargarEventosRiego,
       cargarHistorial,
       marcarAlertasLeidas,

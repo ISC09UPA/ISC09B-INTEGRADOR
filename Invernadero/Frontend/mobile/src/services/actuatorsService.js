@@ -12,3 +12,8 @@ export function obtenerActuadores() {
 export function alternarLuz(encendido) {
   return api.post('/api/actuators/light', { valor: encendido });
 }
+
+/** Enciende o apaga la bomba de riego (modo manual). */
+export function alternarBomba(encendida) {
+  return api.post('/api/actuators/pump', { valor: encendida });
+}

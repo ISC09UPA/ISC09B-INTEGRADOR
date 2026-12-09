@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
 import {
+  ClassificationCard,
   EmptyState,
   IconBox,
   OfflineBanner,
@@ -39,7 +40,9 @@ export default function HomeScreen({ navigation }) {
     modoSinConexion,
     conectividad,
     actuadores,
+    clasificaciones,
     alternarLuz,
+    alternarBomba,
     mostrarToast,
     sincronizar,
     esAdmin,
@@ -86,6 +89,15 @@ export default function HomeScreen({ navigation }) {
   const cambiarLuz = async (encendido) => {
     try {
       await alternarLuz(encendido);
+    } catch (error) {
+      mostrarToast('error', error.message);
+    }
+  };
+
+  /** Enciende/apaga la bomba de riego (modo manual). */
+  const cambiarBomba = async (encendida) => {
+    try {
+      await alternarBomba(encendida);
     } catch (error) {
       mostrarToast('error', error.message);
     }
@@ -243,6 +255,9 @@ export default function HomeScreen({ navigation }) {
           />
         )}
 
+        {/* Tarjeta de análisis visual (Custom Vision), rota cada 30 min */}
+        <ClassificationCard clasificaciones={clasificaciones} />
+
         {/* Tarjeta de alerta activa (o «Todo bajo control») */}
         {alertasActivas > 0 ? (
           <Pressable
@@ -286,6 +301,24 @@ export default function HomeScreen({ navigation }) {
               value={actuadores?.focoEncendido ?? false}
               onValueChange={cambiarLuz}
               disabled={!esAdmin}
+              trackColor={{ false: colors.surfaceMuted, true: colors.primary }}
+              thumbColor={colors.white}
+            />
+          </View>
+
+          {/* Control ambiental: bomba de riego */}
+          <View style={[styles.controlFila, styles.controlFilaDivisor]}>
+            <View style={styles.controlTextos}>
+              <Text style={styles.controlTitulo}>Bomba de riego</Text>
+              <Text style={styles.controlDetalle}>
+                {actuadores?.bombaEstado === 'regando' ? 'Bomba encendida' : 'Bomba apagada'}
+              </Text>
+            </View>
+            <Switch
+              accessibilityLabel="Bomba de riego"
+              value={actuadores?.bombaEstado === 'regando'}
+              onValueChange={cambiarBomba}
+              disabled={!esAdmin || actuadores?.bombaEstado === 'desconectada'}
               trackColor={{ false: colors.surfaceMuted, true: colors.primary }}
               thumbColor={colors.white}
             />
@@ -488,6 +521,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: spacing.lg,
     gap: spacing.md,
+  },
+  controlFilaDivisor: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
   },
   controlTextos: {
     flex: 1,

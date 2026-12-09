@@ -155,9 +155,15 @@ export default function WaterScreen({ navigation }) {
 
           {regando ? (
             <>
-              <Text style={styles.cuentaRegresiva}>
-                La bomba se detendrá en {riego.bomba.segundosRestantes} s
-              </Text>
+              {riego?.bomba?.segundosRestantes > 0 ? (
+                <Text style={styles.cuentaRegresiva}>
+                  La bomba se detendrá en {riego.bomba.segundosRestantes} s
+                </Text>
+              ) : (
+                <Text style={styles.cuentaRegresiva}>
+                  Bomba encendida manualmente
+                </Text>
+              )}
               <SecondaryButton
                 label="Detener riego"
                 icon="square"
