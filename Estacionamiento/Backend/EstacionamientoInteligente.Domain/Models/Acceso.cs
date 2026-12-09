@@ -28,6 +28,7 @@ public class Acceso : EntidadBase
 
     public DateTime HoraEntrada { get; private set; }
     public DateTime? HoraSalida { get; private set; }
+    /// <summary>Nombre de la foto en Blob, o <see cref="SinFoto"/> si la cámara no mandó foto.</summary>
     public string FotoEntrada { get; private set; } = null!;
     public string? FotoSalida { get; private set; }
 
@@ -35,19 +36,26 @@ public class Acceso : EntidadBase
     public double ConfianzaOcr { get; private set; }
     public OrigenAcceso Origen { get; private set; }
 
+    /// <summary>
+    /// Se guarda en <see cref="FotoEntrada"/> cuando la Pi registra la entrada sin foto
+    /// (falló la cámara o la subida a Blob). Así la columna sigue siendo obligatoria.
+    /// </summary>
+    public const string SinFoto = "sin-foto";
+
+    /// <summary>False si la entrada se registró sin foto.</summary>
+    public bool TieneFotoEntrada => FotoEntrada != SinFoto;
+
     private Acceso() { } // EF Core
 
-    public static Acceso RegistrarEntrada(Guid vehiculoId, DateTime hora, string foto, double confianzaOcr, OrigenAcceso origen)
+    /// <param name="foto">Foto de la cámara; null si la Pi no la pudo mandar.</param>
+    public static Acceso RegistrarEntrada(Guid vehiculoId, DateTime hora, string? foto, double confianzaOcr, OrigenAcceso origen)
     {
-        if (string.IsNullOrWhiteSpace(foto))
-            throw new ExcepcionDominio("La entrada necesita la foto del vehículo.");
-
         return new Acceso
         {
             VehiculoId = vehiculoId,
             HoraEntrada = hora,
             SinCajonDesde = hora,
-            FotoEntrada = foto,
+            FotoEntrada = string.IsNullOrWhiteSpace(foto) ? SinFoto : foto,
             ConfianzaOcr = Math.Clamp(confianzaOcr, 0, 1),
             Origen = origen
         };

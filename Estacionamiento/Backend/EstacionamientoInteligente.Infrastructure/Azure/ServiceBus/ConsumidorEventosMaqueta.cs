@@ -88,8 +88,13 @@ public class ConsumidorEventosMaqueta(
                     // El id viene en el JSON y también como CorrelationId; con uno basta.
                     var idEvento = acceso.IdEvento
                         ?? (Guid.TryParse(mensaje.CorrelationId, out var id) ? id : (Guid?)null);
-                    if (idEvento is null || idEvento == Guid.Empty || string.IsNullOrWhiteSpace(acceso.Foto))
-                        throw new JsonException("Faltan id_evento o foto.");
+                    if (idEvento is null || idEvento == Guid.Empty)
+                        throw new JsonException("Falta id_evento.");
+
+                    // Sin foto (falló la cámara o la subida a Blob) el auto se registra igual,
+                    // como placa no legible, para que la app vea la entrada.
+                    if (string.IsNullOrWhiteSpace(acceso.Foto))
+                        logger.LogWarning("[Maqueta] Acceso {Id} llegó sin foto; se registra como placa no legible.", idEvento);
 
                     await servicios.GetRequiredService<IPlumaService>()
                         .ProcesarVehiculoDeMaquetaAsync(idEvento.Value, acceso.Foto);

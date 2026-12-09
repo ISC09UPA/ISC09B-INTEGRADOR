@@ -24,7 +24,7 @@ public class Alerta : EntidadBase
 
     private Alerta() { } // EF Core
 
-    public static Alerta EntradaNegada(string? placa, string foto, DateTime fecha) =>
+    public static Alerta EntradaNegada(string? placa, string? foto, DateTime fecha) =>
         new()
         {
             Tipo = TipoAlerta.EntradaNegada,
@@ -34,7 +34,7 @@ public class Alerta : EntidadBase
             Fecha = fecha
         };
 
-    public static Alerta PlacaNoLegible(Guid vehiculoId, string foto, DateTime fecha) =>
+    public static Alerta PlacaNoLegible(Guid vehiculoId, string? foto, DateTime fecha) =>
         new()
         {
             Tipo = TipoAlerta.PlacaNoLegible,

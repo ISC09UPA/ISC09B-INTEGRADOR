@@ -28,10 +28,13 @@ public class PlumaService(
             : new EstadoPlumaDto(ultimo.PlumaAbierta, ultimo.Fecha);
     }
 
-    public async Task ProcesarVehiculoDeMaquetaAsync(Guid solicitudId, string fotoBlob)
+    public async Task ProcesarVehiculoDeMaquetaAsync(Guid solicitudId, string? fotoBlob)
     {
         // Vision lee la placa y el tipo; si no está configurado regresa placa null (no legible).
-        var lectura = await lector.LeerAsync(fotos.ObtenerUrl(fotoBlob));
+        // Sin foto no hay nada que leer: se toma como placa no legible.
+        var lectura = string.IsNullOrWhiteSpace(fotoBlob)
+            ? new LecturaFoto(null, 0, TipoVehiculo.Desconocido)
+            : await lector.LeerAsync(fotos.ObtenerUrl(fotoBlob));
 
         var resultado = await procesador.ProcesarAsync(new PasoPluma(
             lectura.Placa,

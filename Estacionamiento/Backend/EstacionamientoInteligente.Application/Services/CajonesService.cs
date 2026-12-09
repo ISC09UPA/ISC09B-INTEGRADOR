@@ -126,7 +126,7 @@ public class CajonesService(
         new(
             acceso.Vehiculo.Placa?.Valor,
             acceso.Vehiculo.Tipo,
-            fotos.ObtenerUrl(acceso.FotoEntrada),
+            acceso.TieneFotoEntrada ? fotos.ObtenerUrl(acceso.FotoEntrada) : null,
             acceso.HoraEntrada,
             acceso.HoraSalida,
             (int)acceso.Duracion(reloj.GetUtcNow().UtcDateTime).TotalMinutes);

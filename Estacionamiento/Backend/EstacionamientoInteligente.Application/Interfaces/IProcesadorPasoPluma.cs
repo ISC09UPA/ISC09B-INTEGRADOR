@@ -7,13 +7,13 @@ namespace EstacionamientoInteligente.Application.Interfaces;
 /// <summary>Lo que se sabe de un vehículo que llegó a la pluma, venga de donde venga.</summary>
 /// <param name="Placa">Texto leído o confirmado; null si no fue legible.</param>
 /// <param name="Confianza">0 a 1, lo que regresó el OCR (1 si la confirmó el administrador).</param>
-/// <param name="FotoBlob">Nombre de la foto en Blob Storage.</param>
+/// <param name="FotoBlob">Nombre de la foto en Blob Storage; null si la maqueta no la pudo mandar.</param>
 /// <param name="Origen">Maqueta (también la simulación) o Escáner.</param>
 public sealed record PasoPluma(
     string? Placa,
     double Confianza,
     TipoVehiculo Tipo,
-    string FotoBlob,
+    string? FotoBlob,
     OrigenAcceso Origen);
 
 /// <summary>

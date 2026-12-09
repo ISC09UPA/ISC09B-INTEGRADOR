@@ -13,8 +13,11 @@ public interface IPlumaService
     /// <see cref="IProcesadorPasoPluma"/> y le responde a la Pi si abre o niega.
     /// </summary>
     /// <param name="solicitudId">Viaja de regreso en la respuesta para que la Pi sepa de qué foto es.</param>
-    /// <param name="fotoBlob">Nombre de la foto que la Pi ya subió a Blob Storage.</param>
-    Task ProcesarVehiculoDeMaquetaAsync(Guid solicitudId, string fotoBlob);
+    /// <param name="fotoBlob">
+    /// Nombre de la foto que la Pi ya subió a Blob Storage. Null si la cámara o la subida fallaron:
+    /// el auto se registra igual, como placa no legible, para no perder la entrada.
+    /// </param>
+    Task ProcesarVehiculoDeMaquetaAsync(Guid solicitudId, string? fotoBlob);
 
     /// <summary>Mensaje <c>pluma.estado</c>: la pluma se abrió o se cerró.</summary>
     Task RegistrarCambioEstadoAsync(bool abierta, DateTime fecha);
