@@ -1,14 +1,30 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
-  <ItemGroup>
-    <ProjectReference Include="..\CiudadInteligente.Application\CiudadInteligente.Application.csproj" />
-    <ProjectReference Include="..\CiudadInteligente.Domain\CiudadInteligente.Domain.csproj" />
-  </ItemGroup>
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CiudadInteligente.Application\CiudadInteligente.Application.csproj" />
+  </ItemGroup>
+
+  <!-- Configuración, logging, hosting (BackgroundService) y HttpClientFactory -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Base de datos: SQLite en local, Azure SQL (SQL Server) en la nube -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.*" />
+
+    <!-- Servicios de Azure (solo se usan si su variable de entorno está configurada) -->
+    <PackageReference Include="Azure.Storage.Blobs" Version="12.*" />
+    <PackageReference Include="Azure.Messaging.ServiceBus" Version="7.*" />
+    <PackageReference Include="Microsoft.Azure.Devices" Version="1.*" />
+    <PackageReference Include="Microsoft.Azure.NotificationHubs" Version="4.*" />
+  </ItemGroup>
 
 </Project>

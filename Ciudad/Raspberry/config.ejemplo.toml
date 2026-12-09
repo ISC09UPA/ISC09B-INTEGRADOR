@@ -1,0 +1,115 @@
+# =============================================================================
+#  CONFIGURACIÓN DE LA RASPBERRY DEL CRUCE INTELIGENTE
+#  Copien este archivo como  config.toml  y llenen la sección [nube].
+#  (instalar.sh lo copia solo). config.toml NO se sube a GitHub: tiene claves.
+# =============================================================================
+
+[dispositivo]
+id = "raspberry-cruce-01"          # debe coincidir con el dispositivo de IoT Hub
+
+
+[maqueta]
+# Nuestra maqueta: 2 calles de UN SENTIDO que se cruzan.
+#   calle 1 = "norte" (los autos bajan de norte a sur)  -> semáforo 1, sensores IR 1 y 2
+#   calle 2 = "este"  (los autos van de este a oeste)   -> semáforo 2, sensores IR 3 y 4
+# En Azure debe coincidir:  Ciudad__CarrilesActivos=1,3
+carriles = ["norte", "este"]
+
+
+[nube]
+# Los 3 valores se obtienen en Cloud Shell con:  bash Azure/datos_raspberry.sh
+api = "https://ciudad-inteligente-usuarios-XXXXXX.azurewebsites.net"
+clave_dispositivo = "PEGAR_AQUI_DEVICE_API_KEY"
+# Vacío = todo por HTTP. Con la cadena, la telemetría va por IoT Hub (lo que pide la arquitectura).
+iothub_conexion = ""
+# true = IoT Hub por el puerto 443 (funciona en redes escolares que bloquean el 8883)
+iothub_websockets = true
+
+intervalo_telemetria = 5           # segundos entre lotes (IoT Hub gratis: 8,000 al día ≈ 11 h a 5 s)
+intervalo_comandos = 5             # cada cuánto se revisan comandos por HTTP (respaldo de IoT Hub)
+intervalo_camara = 1               # cada cuánto se sube la foto de la cámara a la app (segundos)
+
+
+[semaforo]
+modo_inicial = "adaptativo"        # "fijo" o "adaptativo"
+verde_fijo = 30                    # segundos de verde en modo fijo y en el respaldo sin internet
+amarillo = 3
+todo_rojo = 1                      # segundos con todo en rojo entre fases (seguridad)
+verde_minimo = 8
+verde_maximo = 90
+plan_caduca_min = 5                # sin plan de la nube en este tiempo -> vuelve a verde_fijo
+
+
+[peatonal]
+cruce_seg = 8                      # segundos de paso peatonal (todo en rojo). 0 = solo acorta el verde
+acortar_verde_a = 5                # al presionar el botón, el verde actual termina en máximo estos segundos
+
+
+[conteo]
+fuente = "camara"                  # "camara": solo hay autos cuando la cámara los ve (los IR quedan de
+                                   # respaldo si la cámara falla) · "sensores": los cuentan los IR
+tiempo_minimo_entre_autos_ms = 400 # ignora dobles lecturas del mismo auto
+cola_maxima = 40
+
+
+# -----------------------------------------------------------------------------
+#  PINES (numeración BCM, la que aparece como GPIOxx en el diagrama de la Raspberry)
+#  Cambien estos números para que coincidan con su PCB. 0 = no conectado.
+# -----------------------------------------------------------------------------
+[pines]
+# Igual que nuestra PCB (conectores J4 y J5) y la guía de cables de colores.
+leds_activo_en_alto = true         # true: el pin en alto enciende el LED (LED + resistencia a GND)
+sensores_activo_en_bajo = true     # true: el módulo IR da 0 V cuando detecta (FC-51, TCRT5000, E18-D80NK)
+boton_activo_en_bajo = true        # true: botón entre el pin y GND/blanco (usa la resistencia interna)
+
+boton_peatonal = 4                 # J4-5  cable GRIS      -> pin físico 7
+boton_modo = 21                    # J5-14 cable AMARILLO  -> pin físico 40 (alterna fijo/adaptativo)
+buzzer = 18                        # J5-13 cable MORADO    -> pin físico 12
+peaton = [0, 8]                    # [rojo, verde]: solo hay LED verde de peatón, J5-12 cable NEGRO -> pin 24
+
+[pines.semaforos]
+# [rojo, amarillo, verde]                       cables NARANJA / CAFÉ / VERDE
+norte = [5, 6, 13]                 # semáforo 1: J4-6/7/8   -> pines físicos 29 / 31 / 33
+este  = [19, 26, 20]               # semáforo 2: J4-9/10/11 -> pines físicos 35 / 37 / 38
+sur   = [0, 0, 0]                  # no existe en la maqueta
+oeste = [0, 0, 0]                  # no existe en la maqueta
+
+[pines.sensores]
+# [llegada, paso]: el de llegada está antes de la fila, el de paso en la línea de alto. Cable AZUL.
+# En la maqueta los IR quedaron cruzados: los de J4-3/4 están en la calle 1 y los de J4-1/2 en la calle 2.
+norte = [24, 25]                   # calle 1: IR 3 y 4 (J4-3/4 -> pines físicos 18 / 22)
+este  = [17, 27]                   # calle 2: IR 1 y 2 (J4-1/2 -> pines físicos 11 / 13)
+sur   = [0, 0]
+oeste = [0, 0]
+
+# Alimentación: J5-15 = 3.3 V (cable ROJO, pin físico 1)   J5-16 = GND (cable BLANCO, pin físico 9; el 4 y el 6 son del ventilador)
+
+
+# -----------------------------------------------------------------------------
+#  CÁMARA: estima la densidad (0 a 100) de cada carril comparando contra una foto
+#  del cruce vacío. Calibrar con:  venv/bin/python probar_hardware.py calibrar
+# -----------------------------------------------------------------------------
+[camara]
+tipo = "picamera"                  # "picamera" (cámara oficial), "usb" o "ninguna"
+indice_usb = 0
+resolucion = [960, 540]            # 16:9 = vista completa de la Camera Module 3 (4:3 recorta los lados)
+girar_180 = false
+zoom = 1.0                         # 1 = todo lo que ve la cámara; 1.5 o 2 = más cerca (recorte al centro)
+enfoque = "auto"                   # Camera Module 3: "auto" (enfoca al arrancar), "continuo" o dioptrías
+                                   # (1 / metros: 2.5 = a 40 cm). Cámaras 1 y 2: foco fijo, se gira el lente
+ajustar_aspecto = true             # usa la forma del sensor (16:9 en la Module 3) para no recortar los lados
+vista_en_vivo = 8081               # video en vivo para apuntar la cámara (8_VER_CAMARA_EN_VIVO.bat); 0 = apagado
+umbral_diferencia = 30             # 0-255: qué tanto debe cambiar un píxel para contar como "auto"
+escala = 1.6                       # multiplica el % ocupado (un carril lleno de autitos ~ 60 % de píxeles)
+largo_auto = 1.6                   # largo de un auto en anchos de calle (se ajusta con +/- en la cámara en vivo)
+area_minima = 0.3                  # manchas más chicas que 30 % de un auto no cuentan (ruido, sombras)
+calidad_jpeg = 85                  # calidad de la foto que ve la app (antes 75)
+
+[camara.zonas]
+# Rectángulo de cada carril en la imagen: [x, y, ancho, alto] como fracción (0 a 1) del tamaño.
+# probar_hardware.py camara  guarda una foto con estos rectángulos dibujados para ajustarlos.
+# Calles de un sentido: la zona cubre todo el ancho de la calle ANTES del cruce (donde se hace la fila).
+norte = [0.40, 0.00, 0.20, 0.38]
+este  = [0.62, 0.40, 0.38, 0.20]
+sur   = [0.40, 0.62, 0.20, 0.38]   # no se usan (la maqueta no tiene estos carriles)
+oeste = [0.00, 0.40, 0.38, 0.20]

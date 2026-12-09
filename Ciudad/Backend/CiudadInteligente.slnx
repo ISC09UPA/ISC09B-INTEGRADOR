@@ -1,6 +1,16 @@
 <Solution>
-  <Project Path="CiudadInteligente.API/CiudadInteligente.API.csproj" />
-  <Project Path="CiudadInteligente.Application/CiudadInteligente.Application.csproj" />
-  <Project Path="CiudadInteligente.Domain/CiudadInteligente.Domain.csproj" />
-  <Project Path="CiudadInteligente.Infrastructure/CiudadInteligente.Infrastructure.csproj" />
+  <Folder Name="/Nucleo/">
+    <Project Path="CiudadInteligente.Domain/CiudadInteligente.Domain.csproj" />
+    <Project Path="CiudadInteligente.Application/CiudadInteligente.Application.csproj" />
+    <Project Path="CiudadInteligente.Infrastructure/CiudadInteligente.Infrastructure.csproj" />
+    <Project Path="CiudadInteligente.Web/CiudadInteligente.Web.csproj" />
+  </Folder>
+  <Folder Name="/Microservicios/">
+    <Project Path="CiudadInteligente.Usuarios.API/CiudadInteligente.Usuarios.API.csproj" />
+    <Project Path="CiudadInteligente.Alertas.API/CiudadInteligente.Alertas.API.csproj" />
+    <Project Path="CiudadInteligente.Telemetria.Functions/CiudadInteligente.Telemetria.Functions.csproj" />
+  </Folder>
+  <Folder Name="/Local/">
+    <Project Path="CiudadInteligente.API/CiudadInteligente.API.csproj" />
+  </Folder>
 </Solution>

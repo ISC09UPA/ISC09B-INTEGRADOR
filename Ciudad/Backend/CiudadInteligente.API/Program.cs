@@ -1,23 +1,11 @@
+using CiudadInteligente.Web;
+
+// HOST LOCAL "todo en uno": los 3 microservicios en un solo proceso, con colas en memoria. Para desarrollar y para la demostración sin Azure.
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-
-builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.AgregarCruceInteligente(ModuloServicio.Todos, "local");
 
 var app = builder.Build();
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
-
-app.UseHttpsRedirection();
-
-app.UseAuthorization();
-
-app.MapControllers();
+await app.UsarCruceInteligenteAsync();
 
 app.Run();

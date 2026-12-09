@@ -1,42 +1,52 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "CruceSmart",
+    "slug": "cruce-smart",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
-    "scheme": "mobile",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "supportsTablet": true,
+      "bundleIdentifier": "com.univer.crucesmart",
+      "infoPlist": {
+        "NSCameraUsageDescription": "CruceSmart usa la cámara para fotografiar vehículos e incidentes en el cruce.",
+        "NSPhotoLibraryUsageDescription": "CruceSmart usa tus fotos para adjuntarlas a un reporte."
+      }
     },
     "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false
+      "package": "com.univer.crucesmart",
+      "versionCode": 1,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
+    "scheme": "crucesmart",
     "web": {
-      "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "bundler": "metro"
     },
     "plugins": [
-      "expo-router",
       [
-        "expo-splash-screen",
+        "expo-image-picker",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "cameraPermission": "CruceSmart usa la cámara para fotografiar vehículos e incidentes en el cruce.",
+          "photosPermission": "CruceSmart usa tus fotos para adjuntarlas a un reporte."
         }
-      ]
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#d9d9d9"
+        }
+      ],
+      "expo-secure-store"
     ],
-    "experiments": {
-      "typedRoutes": true,
-      "reactCompiler": true
+    "extra": {
+      "_nota": "Las URLs de la API se configuran en el archivo .env (ver .env.example)",
+      "eas": {
+        "projectId": "d9e0ae87-d4e4-406d-b69f-2abd643eb094"
+      }
     }
   }
 }

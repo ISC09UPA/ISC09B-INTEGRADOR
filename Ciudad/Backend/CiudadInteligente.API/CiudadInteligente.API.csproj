@@ -1,18 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <!-- HOST LOCAL "todo en uno": los 3 microservicios en un solo proceso, con colas en memoria. Para desarrollar y para la demostración sin Azure. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>crucesmart-local</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.9" />
+    <ProjectReference Include="..\CiudadInteligente.Web\CiudadInteligente.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\CiudadInteligente.Application\CiudadInteligente.Application.csproj" />
-    <ProjectReference Include="..\CiudadInteligente.Infrastructure\CiudadInteligente.Infrastructure.csproj" />
+    <!-- Necesario para crear migraciones: dotnet ef migrations add ... -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.*">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
   </ItemGroup>
 
 </Project>
