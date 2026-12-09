@@ -31,6 +31,7 @@ export default function VehiclesScreen() {
   const [busqueda, setBusqueda] = useState(''); // query con retraso, para no llamar a la API en cada tecla
   const [altaVisible, setAltaVisible] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState(null); // VehiculoDto
+  const [editando, setEditando] = useState(null); // VehiculoDto
   const [errorAccion, setErrorAccion] = useState(null);
 
   useEffect(() => {
@@ -113,16 +114,23 @@ export default function VehiclesScreen() {
               onBaja={() => accion(() => vehiculos.baja(v.id))}
               onReactivar={() => accion(() => vehiculos.reactivar(v.id))}
               onCorregir={() => setCorrigiendo(v)}
+              onEditar={() => setEditando(v)}
             />
           ))
         )}
       </ScrollView>
 
-      <AltaForm
-        visible={altaVisible}
-        onCancel={() => setAltaVisible(false)}
-        onCreado={() => {
+      {/* El mismo formulario sirve para dar de alta y para editar */}
+      <VehiculoForm
+        visible={altaVisible || editando !== null}
+        vehiculo={editando}
+        onCancel={() => {
           setAltaVisible(false);
+          setEditando(null);
+        }}
+        onGuardado={() => {
+          setAltaVisible(false);
+          setEditando(null);
           recargar({ silencioso: true });
         }}
       />
@@ -149,11 +157,12 @@ function describe(v) {
   return v.ultimaSalida ? `${tipo} · Salió ${hora(v.ultimaSalida)}` : `${tipo} · Fuera`;
 }
 
-function VehicleRow({ item, onBaja, onReactivar, onCorregir }) {
+function VehicleRow({ item, onBaja, onReactivar, onCorregir, onEditar }) {
   const unreadable = !item.placaLegible;
 
+  // Tocar la tarjeta abre la edición; el botón de la derecha conserva su acción.
   return (
-    <View style={[styles.row, unreadable && styles.rowWarn]}>
+    <Pressable style={[styles.row, unreadable && styles.rowWarn]} onPress={onEditar}>
       <View
         style={[
           styles.icon,
@@ -169,9 +178,12 @@ function VehicleRow({ item, onBaja, onReactivar, onCorregir }) {
       </View>
 
       <View style={{ flex: 1 }}>
-        <Text style={styles.plate}>{unreadable ? 'Placa no legible' : item.placa}</Text>
+        <View style={styles.plateRow}>
+          <Text style={styles.plate}>{unreadable ? 'Placa no legible' : item.placa}</Text>
+          <Ionicons name="create-outline" size={15} color={colors.inkSoft} />
+        </View>
         <Text style={styles.meta}>{describe(item)}</Text>
-        {item.correoUsuario ? <Text style={styles.meta}>{item.correoUsuario}</Text> : null}
+        <Text style={styles.meta}>{item.correoUsuario ?? 'Sin dueño · toca para editar'}</Text>
       </View>
 
       {unreadable ? (
@@ -187,23 +199,29 @@ function VehicleRow({ item, onBaja, onReactivar, onCorregir }) {
           <Text style={styles.actionText}>Dar de baja</Text>
         </Pressable>
       )}
-    </View>
+    </Pressable>
   );
 }
 
-/** Alta de vehículo: AltaVehiculoRequest { placa, tipo, correoUsuario? }. */
-function AltaForm({ visible, onCancel, onCreado }) {
+/**
+ * Alta o edición de un vehículo.
+ * vehiculo: null para dar de alta (AltaVehiculoRequest); un VehiculoDto para editarlo (EditarVehiculoRequest).
+ */
+function VehiculoForm({ visible, vehiculo, onCancel, onGuardado }) {
+  const editando = vehiculo !== null;
   const [placa, setPlaca] = useState('');
   const [tipo, setTipo] = useState(TIPOS_VEHICULO[0].valor);
   const [correo, setCorreo] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState(null);
-  const valida = placa.replace(/[^A-Z0-9]/gi, '').length >= 5;
+  const placaCompleta = placa.replace(/[^A-Z0-9]/gi, '').length >= 5;
+  // Al editar un auto con "placa no legible" se puede guardar sin placa (solo tipo y dueño).
+  const valida = placaCompleta || (editando && placa.trim() === '');
 
   const reset = () => {
-    setPlaca('');
-    setTipo(TIPOS_VEHICULO[0].valor);
-    setCorreo('');
+    setPlaca(vehiculo?.placa ?? '');
+    setTipo(vehiculo?.tipo ?? TIPOS_VEHICULO[0].valor);
+    setCorreo(vehiculo?.correoUsuario ?? '');
     setError(null);
   };
 
@@ -211,13 +229,11 @@ function AltaForm({ visible, onCancel, onCreado }) {
     if (!valida || guardando) return;
     setGuardando(true);
     setError(null);
+    const datos = { placa: placa.trim() || null, tipo, correoUsuario: correo.trim() || null };
     try {
-      await vehiculos.alta({
-        placa: placa.trim(),
-        tipo,
-        correoUsuario: correo.trim() || null,
-      });
-      onCreado();
+      if (editando) await vehiculos.editar(vehiculo.id, datos);
+      else await vehiculos.alta(datos);
+      onGuardado();
     } catch (err) {
       // 400 placa inválida · 404 no existe ese correo · 409 placa repetida
       setError(err.message);
@@ -230,12 +246,12 @@ function AltaForm({ visible, onCancel, onCreado }) {
     <Modal visible={visible} transparent animationType="fade" onShow={reset} onRequestClose={onCancel}>
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
-          <Text style={styles.sheetTitle}>Dar de alta vehículo</Text>
+          <Text style={styles.sheetTitle}>{editando ? 'Editar vehículo' : 'Dar de alta vehículo'}</Text>
 
           <Text style={styles.fieldLabel}>Placa</Text>
           <TextInput
             style={styles.input}
-            placeholder="ABC-123-A"
+            placeholder={editando ? 'Placa no legible' : 'ABC-123-A'}
             placeholderTextColor={colors.inkSoft}
             autoCapitalize="characters"
             autoCorrect={false}
@@ -271,7 +287,9 @@ function AltaForm({ visible, onCancel, onCreado }) {
             onChangeText={setCorreo}
           />
           <Text style={styles.fieldHint}>
-            Con el correo de su cuenta, el dueño verá su auto y su historial en la app.
+            {editando
+              ? 'Con el correo de su cuenta, el dueño verá su auto y su historial en la app. Déjalo vacío para quitarle el dueño.'
+              : 'Con el correo de su cuenta, el dueño verá su auto y su historial en la app.'}
           </Text>
 
           <MensajeError mensaje={error} />
@@ -366,6 +384,7 @@ const styles = StyleSheet.create({
   },
   iconInside: { backgroundColor: colors.green700 },
   iconWarn: { backgroundColor: '#FFF1C7' },
+  plateRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   plate: { fontSize: 15, fontWeight: '800', letterSpacing: 0.5, color: colors.ink },
   meta: { fontSize: 12, color: colors.inkSoft, marginTop: 2 },
 

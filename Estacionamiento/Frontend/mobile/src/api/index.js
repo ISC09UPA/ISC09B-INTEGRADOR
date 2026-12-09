@@ -24,6 +24,8 @@ export const cajones = {
   mapa: () => pedir('GET', '/api/cajones'),
   /** → { numero, estado, esMio, vehiculo: { placa, tipo, fotoUrl, horaEntrada, horaSalida, minutosEstancia } | null } */
   detalle: (numero) => pedir('GET', `/api/cajones/${numero}`),
+  /** Solo admin. Deja el cajón libre; si había un auto registrado, le registra la salida. */
+  liberar: (numero) => pedir('POST', `/api/cajones/${numero}/liberar`),
 };
 
 // ---- Historial del usuario (pantalla 4) ----
@@ -55,6 +57,8 @@ export const vehiculos = {
   baja: (id) => pedir('PATCH', `/api/vehiculos/${id}/baja`),
   reactivar: (id) => pedir('PATCH', `/api/vehiculos/${id}/reactivar`),
   corregirPlaca: (id, placa) => pedir('PATCH', `/api/vehiculos/${id}/placa`, { cuerpo: { placa } }),
+  /** { placa?, tipo, correoUsuario? }: placa vacía deja la que tiene; correo vacío lo desliga de la cuenta. */
+  editar: (id, datos) => pedir('PATCH', `/api/vehiculos/${id}`, { cuerpo: datos }),
 };
 
 // ---- Alertas del administrador ----

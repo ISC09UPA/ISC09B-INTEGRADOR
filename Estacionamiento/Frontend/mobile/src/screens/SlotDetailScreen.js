@@ -1,4 +1,5 @@
-import { View, Text, ScrollView, Pressable, Image, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { View, Text, ScrollView, Pressable, Image, ActivityIndicator, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { varianteCajon } from '../components/ParkingSlot';
 import { Cargando, ErrorCarga } from '../components/EstadoCarga';
@@ -17,8 +18,11 @@ const BADGES = {
   },
 };
 
-/** numero: número del cajón. El back decide qué datos del vehículo se pueden ver. */
-export default function SlotDetailScreen({ numero, onBack }) {
+/**
+ * numero: número del cajón. El back decide qué datos del vehículo se pueden ver.
+ * esAdmin: muestra el botón "Liberar cajón" cuando está ocupado.
+ */
+export default function SlotDetailScreen({ numero, onBack, esAdmin = false }) {
   const { datos, cargando, error, recargar } = useCarga(() => cajones.detalle(numero), [numero], { enVivo: [EVENTOS.cajon, EVENTOS.acceso] });
 
   return (
@@ -37,9 +41,64 @@ export default function SlotDetailScreen({ numero, onBack }) {
       ) : error && !datos ? (
         <ErrorCarga mensaje={error} onReintentar={recargar} />
       ) : (
-        <Contenido cajon={datos} />
+        <>
+          <Contenido cajon={datos} />
+          {esAdmin && datos.estado === 'Ocupado' && (
+            <LiberarCajon numero={numero} conAuto={!!datos.vehiculo} onLiberado={recargar} />
+          )}
+        </>
       )}
     </ScrollView>
+  );
+}
+
+/** Botón del admin para dejar el cajón libre (por ejemplo, después de una prueba). Pide confirmación. */
+function LiberarCajon({ numero, conAuto, onLiberado }) {
+  const [confirmando, setConfirmando] = useState(false);
+  const [liberando, setLiberando] = useState(false);
+  const [error, setError] = useState(null);
+
+  const liberar = async () => {
+    setLiberando(true);
+    setError(null);
+    try {
+      await cajones.liberar(numero);
+      setConfirmando(false);
+      onLiberado();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLiberando(false);
+    }
+  };
+
+  if (!confirmando) {
+    return (
+      <Pressable style={styles.liberar} onPress={() => setConfirmando(true)}>
+        <Ionicons name="trash-outline" size={18} color={colors.red} />
+        <Text style={styles.liberarText}>Liberar cajón</Text>
+      </Pressable>
+    );
+  }
+
+  return (
+    <View style={styles.confirmar}>
+      <Text style={styles.confirmarTitle}>¿Liberar el cajón {numero}?</Text>
+      <Text style={styles.confirmarText}>
+        {conAuto
+          ? 'Se registrará la salida del auto y el cajón quedará libre. El historial no se borra.'
+          : 'El cajón quedará libre. Si la maqueta sigue viendo algo en ese sensor, se volverá a ocupar.'}
+      </Text>
+      {error && <Text style={styles.confirmarError}>{error}</Text>}
+      <View style={styles.confirmarBotones}>
+        <Pressable style={[styles.boton, styles.botonCancelar]} onPress={() => setConfirmando(false)} disabled={liberando}>
+          <Text style={styles.botonCancelarText}>Cancelar</Text>
+        </Pressable>
+        <Pressable style={[styles.boton, styles.botonLiberar]} onPress={liberar} disabled={liberando}>
+          {liberando ? <ActivityIndicator color="#fff" /> : <Text style={styles.botonLiberarText}>Sí, liberar</Text>}
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -239,4 +298,34 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.ink },
   emptyText: { fontSize: 13, lineHeight: 19, textAlign: 'center', color: colors.inkSoft },
+
+  liberar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: colors.red,
+    paddingVertical: 14,
+  },
+  liberarText: { fontSize: 15, fontWeight: '800', color: colors.red },
+
+  confirmar: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: colors.red,
+    padding: 16,
+    gap: 10,
+  },
+  confirmarTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
+  confirmarText: { fontSize: 13, lineHeight: 19, color: colors.inkSoft },
+  confirmarError: { fontSize: 13, color: colors.red },
+  confirmarBotones: { flexDirection: 'row', gap: 10 },
+  boton: { flex: 1, borderRadius: radius.md, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
+  botonCancelar: { backgroundColor: colors.green50 },
+  botonCancelarText: { fontSize: 14, fontWeight: '800', color: colors.ink },
+  botonLiberar: { backgroundColor: colors.red },
+  botonLiberarText: { fontSize: 14, fontWeight: '800', color: '#fff' },
 });

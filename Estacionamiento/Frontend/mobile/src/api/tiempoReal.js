@@ -6,6 +6,7 @@
 //   CajonActualizado  { numero, estado, libres, total }   → todos
 //   PlumaActualizada  { abierta, fecha }                  → todos
 //   AccesoRegistrado  { tipo, placa, cajon, hora }        → admins y el dueño del auto
+//   VehiculoEstacionado { cajon, placa, hora }            → admins y el dueño del auto
 //   AlertaCreada      AlertaDto                           → solo admins
 import { HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { API_URL } from './cliente';
@@ -14,6 +15,7 @@ export const EVENTOS = {
   cajon: 'CajonActualizado',
   pluma: 'PlumaActualizada',
   acceso: 'AccesoRegistrado',
+  estacionado: 'VehiculoEstacionado',
   alerta: 'AlertaCreada',
 };
 

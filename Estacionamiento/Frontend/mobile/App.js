@@ -13,6 +13,7 @@ import ScannerScreen from './src/screens/ScannerScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import BottomTabs from './src/components/BottomTabs';
 import { guardarToken, borrarToken, conectarEnVivo, desconectarEnVivo } from './src/api';
+import { activarNotificaciones, desactivarNotificaciones } from './src/notificaciones';
 import { colors } from './src/theme';
 
 const USER_TABS = [
@@ -39,6 +40,7 @@ export default function App() {
   const iniciarSesion = (s) => {
     guardarToken(s.token);
     conectarEnVivo(s.token); // mapa, pluma y alertas se actualizan solos
+    activarNotificaciones(s.usuario); // y los avisos salen como notificación del celular
     setSession(s);
     setRegistrando(false);
     setTab(s.usuario.rol === 'Administrador' ? 'panel' : 'mapa');
@@ -59,6 +61,7 @@ export default function App() {
 
   const logout = () => {
     borrarToken();
+    desactivarNotificaciones();
     desconectarEnVivo();
     setSession(null);
     setTab('mapa');
@@ -80,7 +83,7 @@ export default function App() {
         <StatusBar style="dark" />
         {tab === 'mapa' ? (
           selectedSlot !== null ? (
-            <SlotDetailScreen numero={selectedSlot} onBack={() => setSelectedSlot(null)} />
+            <SlotDetailScreen numero={selectedSlot} onBack={() => setSelectedSlot(null)} esAdmin />
           ) : (
             <MapScreen name="Administrador" showMyCar={false} onSelectSlot={setSelectedSlot} />
           )
