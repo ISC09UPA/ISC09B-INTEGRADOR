@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "CruceSmart",
+    "slug": "cruce-smart",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.univer.crucesmart",
+      "infoPlist": {
+        "NSCameraUsageDescription": "CruceSmart usa la cámara para fotografiar vehículos e incidentes en el cruce.",
+        "NSPhotoLibraryUsageDescription": "CruceSmart usa tus fotos para adjuntarlas a un reporte."
+      }
+    },
+    "android": {
+      "package": "com.univer.crucesmart",
+      "versionCode": 1,
+      "permissions": [
+        "CAMERA",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "scheme": "crucesmart",
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "CruceSmart usa la cámara para fotografiar vehículos e incidentes en el cruce.",
+          "photosPermission": "CruceSmart usa tus fotos para adjuntarlas a un reporte."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#d9d9d9"
+        }
+      ],
+      "expo-secure-store"
+    ],
+    "extra": {
+      "_nota": "Las URLs de la API se configuran en el archivo .env (ver .env.example)",
+      "eas": {
+        "projectId": ""
+      }
+    }
+  }
+}

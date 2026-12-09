@@ -1,0 +1,29 @@
+# Despliegue (CI/CD) de microservicio de alertas en Azure.
+# 1. En el portal: ciudad-inteligente-alertas > Información general > "Descargar perfil de publicación".
+# 2. En GitHub: Settings > Secrets and variables > Actions > New secret
+#    Nombre: AZURE_PERFIL_ALERTAS   Valor: el contenido del archivo descargado.
+# 3. Ejecutar desde la pestaña Actions ("Run workflow").
+#    Para desplegar en cada push a main, quita el comentario de "push".
+name: Desplegar microservicio de alertas
+
+on:
+  workflow_dispatch:
+  # push:
+  #   branches: [main]
+  #   paths: ['Backend/**']
+
+jobs:
+  desplegar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publicar
+        run: dotnet publish Backend/CiudadInteligente.Alertas.API/CiudadInteligente.Alertas.API.csproj -c Release -o publicacion
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ciudad-inteligente-alertas
+          publish-profile: ${{ secrets.AZURE_PERFIL_ALERTAS }}
+          package: publicacion

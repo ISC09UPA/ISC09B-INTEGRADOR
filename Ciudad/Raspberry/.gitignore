@@ -1,0 +1,5 @@
+config.toml
+config.toml.respaldo
+venv/
+datos/
+__pycache__/

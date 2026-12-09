@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- MICROSERVICIO DE ALERTAS E INCIDENTES -> App Service ciudad-inteligente-alertas. Alertas, reportes ciudadanos con foto (Blob + Computer Vision) y notificaciones push (Notification Hubs); escucha la cola alertas de Service Bus. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>crucesmart-alertas</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CiudadInteligente.Web\CiudadInteligente.Web.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Necesario para crear migraciones: dotnet ef migrations add ... -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.*">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- MICROSERVICIO DE USUARIOS Y DISPOSITIVOS -> App Service ciudad-inteligente-usuarios. Login/roles (JWT), estado y control del cruce, comandos a la Raspberry, cámara, estadísticas y entrada HTTP de telemetría (encola en Service Bus). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>crucesmart-usuarios</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CiudadInteligente.Web\CiudadInteligente.Web.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Necesario para crear migraciones: dotnet ef migrations add ... -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.*">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+</Project>

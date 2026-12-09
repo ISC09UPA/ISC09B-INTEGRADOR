@@ -1,0 +1,20 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "local",
+    "promptToConfigurePushNotifications": false
+  },
+  "build": {
+    "apk": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_SERVIDOR": "azure",
+        "EXPO_PUBLIC_API_USUARIOS_URL": "https://ciudad-inteligente-usuarios-7nl5ra.azurewebsites.net",
+        "EXPO_PUBLIC_API_ALERTAS_URL": "https://ciudad-inteligente-alertas-7nl5ra.azurewebsites.net"
+      }
+    }
+  }
+}

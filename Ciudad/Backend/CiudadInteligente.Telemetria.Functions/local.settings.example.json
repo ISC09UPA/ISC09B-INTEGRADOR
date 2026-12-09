@@ -1,0 +1,17 @@
+{
+  "_nota": "Copia este archivo como local.settings.json (NO se sube a GitHub) y llena las cadenas para probar la función en tu PC con: func start",
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+    "SERVICEBUS_CONNECTION_STRING": "Endpoint=sb://ciudad-inteligente-bus-cola.servicebus.windows.net/;SharedAccessKeyName=backend;SharedAccessKey=...",
+    "SERVICEBUS_QUEUE_TELEMETRIA": "telemetria",
+    "SERVICEBUS_QUEUE_ALERTAS": "alertas",
+    "SQL_CONNECTION_STRING": "Server=tcp:ciudad-inteligente-sql.database.windows.net,1433;Initial Catalog=cruce_db;User ID=...;Password=...;Encrypt=True;Connection Timeout=60;",
+    "IOTHUB_SERVICE_CONNECTION_STRING": "HostName=ciudad-inteligente-hub.azure-devices.net;SharedAccessKeyName=service;SharedAccessKey=...",
+    "Ciudad__ZonaHoraria": "America/Mexico_City",
+    "Ciudad__CarrilesActivos": "1,3",
+    "BaseDatos__CrearTablas": "false",
+    "BaseDatos__Sembrar": "false"
+  }
+}

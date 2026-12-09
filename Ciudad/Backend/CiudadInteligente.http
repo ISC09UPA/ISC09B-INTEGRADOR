@@ -1,0 +1,61 @@
+### Pruebas rápidas de la API (VS Code: extensión "REST Client"; Visual Studio / Rider: nativo)
+### Cambia @base por la URL de Azure cuando publiquen.
+@base = http://localhost:5116
+@clave = dev-device-key-cambiar
+
+### 1. Login de administrador -> copia el "token" de la respuesta en @token
+POST {{base}}/Auth/login
+Content-Type: application/json
+
+{ "correo": "admin@crucesmart.mx", "password": "12345678", "rol": "admin" }
+
+###
+@token = PEGA_AQUI_EL_TOKEN
+
+### Estado del cruce
+GET {{base}}/Cruce
+Authorization: Bearer {{token}}
+
+### Cambiar a modo fijo
+PUT {{base}}/Cruce/modo
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "adaptativo": false }
+
+### Paso de emergencia en Norte-Sur
+POST {{base}}/Cruce/emergencia
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "activa": true, "fase": "NorteSur" }
+
+### Estadísticas
+GET {{base}}/Estadisticas/comparativo
+Authorization: Bearer {{token}}
+
+### Alertas pendientes
+GET {{base}}/Alertas?pendientes=true
+Authorization: Bearer {{token}}
+
+### Telemetría como la Raspberry (mismo JSON que se manda a IoT Hub)
+POST {{base}}/Telemetria/eventos
+X-Device-Key: {{clave}}
+Content-Type: application/json
+
+{
+  "deviceId": "raspberry-cruce-01",
+  "eventos": [
+    { "tipo": "lectura", "carril": 1, "enCola": 18, "densidad": 85, "vehiculos": 4, "esperaSeg": 95 },
+    { "tipo": "lectura", "carril": 3, "enCola": 3, "densidad": 20, "vehiculos": 2, "esperaSeg": 20 },
+    { "tipo": "fase", "fase": "EsteOeste", "modo": "adaptativo" },
+    { "tipo": "boton_peatonal" }
+  ]
+}
+
+### Comandos pendientes para la Raspberry
+GET {{base}}/Dispositivos/raspberry-cruce-01/comandos
+X-Device-Key: {{clave}}
+
+### Salud del servicio
+GET {{base}}/salud

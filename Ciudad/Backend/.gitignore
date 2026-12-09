@@ -1,0 +1,14 @@
+bin/
+obj/
+*.db
+*.db-shm
+*.db-wal
+**/wwwroot/uploads/*
+!**/wwwroot/uploads/.gitkeep
+.vs/
+.vscode/
+*.user
+# Secretos: nunca subir cadenas de conexión
+local.settings.json
+appsettings.*.local.json
+.env

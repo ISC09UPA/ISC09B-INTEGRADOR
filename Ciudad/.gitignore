@@ -1,0 +1,20 @@
+# .NET
+bin/
+obj/
+*.db
+*.db-shm
+*.db-wal
+Backend/**/wwwroot/uploads/*
+!Backend/**/wwwroot/uploads/.gitkeep
+local.settings.json
+
+# Raspberry (claves y datos locales)
+Raspberry/config.toml
+Raspberry/config.toml.respaldo
+Raspberry/venv/
+Raspberry/datos/
+__pycache__/
+Herramientas/buffer_telemetria.jsonl
+
+# Azure (secretos generados)
+crucesmart-azure.env

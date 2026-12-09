@@ -1,0 +1,29 @@
+# Despliegue (CI/CD) de microservicio de usuarios en Azure.
+# 1. En el portal: ciudad-inteligente-usuarios > Información general > "Descargar perfil de publicación".
+# 2. En GitHub: Settings > Secrets and variables > Actions > New secret
+#    Nombre: AZURE_PERFIL_USUARIOS   Valor: el contenido del archivo descargado.
+# 3. Ejecutar desde la pestaña Actions ("Run workflow").
+#    Para desplegar en cada push a main, quita el comentario de "push".
+name: Desplegar microservicio de usuarios
+
+on:
+  workflow_dispatch:
+  # push:
+  #   branches: [main]
+  #   paths: ['Backend/**']
+
+jobs:
+  desplegar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publicar
+        run: dotnet publish Backend/CiudadInteligente.Usuarios.API/CiudadInteligente.Usuarios.API.csproj -c Release -o publicacion
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ciudad-inteligente-usuarios
+          publish-profile: ${{ secrets.AZURE_PERFIL_USUARIOS }}
+          package: publicacion

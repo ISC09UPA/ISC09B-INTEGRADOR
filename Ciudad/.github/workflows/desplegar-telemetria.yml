@@ -1,0 +1,29 @@
+# Despliegue (CI/CD) de Function App de telemetría en Azure.
+# 1. En el portal: ciudad-inteligente-telemetria > Información general > "Descargar perfil de publicación".
+# 2. En GitHub: Settings > Secrets and variables > Actions > New secret
+#    Nombre: AZURE_PERFIL_TELEMETRIA   Valor: el contenido del archivo descargado.
+# 3. Ejecutar desde la pestaña Actions ("Run workflow").
+#    Para desplegar en cada push a main, quita el comentario de "push".
+name: Desplegar Function App de telemetría
+
+on:
+  workflow_dispatch:
+  # push:
+  #   branches: [main]
+  #   paths: ['Backend/**']
+
+jobs:
+  desplegar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publicar
+        run: dotnet publish Backend/CiudadInteligente.Telemetria.Functions/CiudadInteligente.Telemetria.Functions.csproj -c Release -o publicacion
+      - uses: Azure/functions-action@v1
+        with:
+          app-name: ciudad-inteligente-telemetria
+          publish-profile: ${{ secrets.AZURE_PERFIL_TELEMETRIA }}
+          package: publicacion
