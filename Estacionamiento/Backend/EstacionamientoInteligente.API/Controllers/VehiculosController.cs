@@ -61,4 +61,19 @@ public class VehiculosController(IVehiculosService vehiculos) : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<VehiculoDto>> CorregirPlaca(Guid id, CorregirPlacaRequest request) =>
         Ok(await vehiculos.CorregirPlacaAsync(id, request, User.ObtenerId()));
+
+    /// <summary>Edita placa, tipo y dueño (por ejemplo, de un auto que registró el escáner).</summary>
+    /// <remarks>
+    /// <c>placa</c> vacía deja la que tiene. <c>correoUsuario</c> vacío desliga el vehículo de cualquier cuenta.
+    /// </remarks>
+    /// <response code="400">La placa no es válida.</response>
+    /// <response code="404">No existe el vehículo o no hay un usuario con ese correo.</response>
+    /// <response code="409">Ya existe otro vehículo con esa placa.</response>
+    [HttpPatch("{id:guid}")]
+    [ProducesResponseType<VehiculoDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<VehiculoDto>> Editar(Guid id, EditarVehiculoRequest request) =>
+        Ok(await vehiculos.EditarAsync(id, request, User.ObtenerId()));
 }

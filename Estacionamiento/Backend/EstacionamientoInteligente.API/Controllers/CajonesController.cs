@@ -30,4 +30,21 @@ public class CajonesController(ICajonesService cajones) : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<DetalleCajonDto>> ObtenerDetalle(int numero) =>
         Ok(await cajones.ObtenerDetalleAsync(numero, User.ObtenerId(), User.EsAdministrador()));
+
+    /// <summary>Libera un cajón a mano. Solo Administrador.</summary>
+    /// <remarks>
+    /// Si hay un auto registrado en el cajón, se le registra la salida (sin foto); no se borra nada del historial.
+    /// Si la maqueta sigue viendo algo en ese sensor, el cajón se vuelve a ocupar con su siguiente lectura.
+    /// </remarks>
+    /// <response code="204">Cajón libre (también si ya lo estaba).</response>
+    /// <response code="404">No existe un cajón con ese número.</response>
+    [HttpPost("{numero:int}/liberar")]
+    [Authorize(Roles = Roles.Administrador)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Liberar(int numero)
+    {
+        await cajones.LiberarAsync(numero);
+        return NoContent();
+    }
 }

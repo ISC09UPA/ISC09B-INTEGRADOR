@@ -27,15 +27,19 @@ public class NotificadorSignalR(IHubContext<EstacionamientoHub> hub, ILogger<Not
     public Task PlumaActualizadaAsync(bool abierta, DateTime fecha) =>
         EnviarAsync(EventoPluma, hub.Clients.All, new { abierta, fecha });
 
-    public Task AccesoRegistradoAsync(TipoPaso tipo, string? placa, int? cajon, DateTime hora, Guid? usuarioId)
-    {
-        // Los administradores siempre; el dueño solo si el auto está ligado a su cuenta.
-        var destino = usuarioId is { } id
+    public const string EventoEstacionado = "VehiculoEstacionado";
+
+    public Task AccesoRegistradoAsync(TipoPaso tipo, string? placa, int? cajon, DateTime hora, Guid? usuarioId) =>
+        EnviarAsync(EventoAcceso, AdministradoresYDueno(usuarioId), new { tipo, placa, cajon, hora });
+
+    public Task VehiculoEstacionadoAsync(int cajon, string? placa, DateTime hora, Guid? usuarioId) =>
+        EnviarAsync(EventoEstacionado, AdministradoresYDueno(usuarioId), new { cajon, placa, hora });
+
+    /// <summary>Los administradores siempre; el dueño solo si el auto está ligado a su cuenta.</summary>
+    private IClientProxy AdministradoresYDueno(Guid? usuarioId) =>
+        usuarioId is { } id
             ? hub.Clients.Groups(EstacionamientoHub.GrupoAdministradores, EstacionamientoHub.GrupoUsuario(id))
             : hub.Clients.Group(EstacionamientoHub.GrupoAdministradores);
-
-        return EnviarAsync(EventoAcceso, destino, new { tipo, placa, cajon, hora });
-    }
 
     public Task AlertaCreadaAsync(AlertaDto alerta) =>
         EnviarAsync(EventoAlerta, hub.Clients.Group(EstacionamientoHub.GrupoAdministradores), alerta);

@@ -68,11 +68,13 @@ public class CajonesService(
 
         eventos.Agregar(EventoSensor.CambioCajon(numero, ocupado, fecha));
 
+        Acceso? estacionado = null;
         if (ocupado)
         {
             // Se asigna al auto que entró más recientemente y aún no tiene cajón.
             var enTransito = await accesos.ObtenerEnTransitoAsync();
-            ReglasAcceso.ElegirAccesoParaCajon(enTransito)?.EstacionarEn(cajon.Id);
+            estacionado = ReglasAcceso.ElegirAccesoParaCajon(enTransito);
+            estacionado?.EstacionarEn(cajon.Id);
         }
         else
         {
@@ -85,6 +87,39 @@ public class CajonesService(
 
         var libres = await cajones.ContarLibresAsync();
         await notificador.CajonActualizadoAsync(numero, cajon.Estado, libres, ReglasAcceso.TotalCajones);
+
+        if (estacionado is not null)
+        {
+            await notificador.VehiculoEstacionadoAsync(
+                numero, estacionado.Vehiculo.Placa?.Valor, fecha, estacionado.Vehiculo.UsuarioId);
+        }
+    }
+
+    public async Task LiberarAsync(int numero)
+    {
+        var cajon = await cajones.ObtenerPorNumeroAsync(numero)
+            ?? throw new ExcepcionNoEncontrado($"No existe el cajón {numero}.");
+
+        if (cajon.EstaLibre)
+            return;
+
+        var ahora = reloj.GetUtcNow().UtcDateTime;
+
+        // El auto que estaba en el cajón (si había uno registrado) sale sin foto.
+        var acceso = await accesos.ObtenerAbiertoEnCajonAsync(cajon.Id);
+        acceso?.RegistrarSalida(ahora, foto: null);
+        cajon.ActualizarEstado(ocupado: false, ahora);
+
+        await unidadDeTrabajo.GuardarCambiosAsync();
+
+        var libres = await cajones.ContarLibresAsync();
+        await notificador.CajonActualizadoAsync(numero, cajon.Estado, libres, ReglasAcceso.TotalCajones);
+
+        if (acceso is not null)
+        {
+            await notificador.AccesoRegistradoAsync(
+                TipoPaso.Salida, acceso.Vehiculo.Placa?.Valor, numero, ahora, acceso.Vehiculo.UsuarioId);
+        }
     }
 
     private VehiculoEnCajonDto AVehiculoEnCajon(Acceso acceso) =>

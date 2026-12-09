@@ -22,4 +22,11 @@ public interface IVehiculosService
     /// <summary>Corrige una "placa no legible" y atiende su alerta pendiente.</summary>
     /// <param name="administradorId">El id que viene en el token; queda como quien atendió la alerta.</param>
     Task<VehiculoDto> CorregirPlacaAsync(Guid id, CorregirPlacaRequest request, Guid administradorId);
+
+    /// <summary>
+    /// Cambia placa (opcional), tipo y dueño. Si se le pone placa a uno "no legible", su alerta queda atendida.
+    /// Lanza <c>ExcepcionNoEncontrado</c> si no existe el vehículo o el correo.
+    /// </summary>
+    /// <param name="administradorId">El id que viene en el token; queda como quien atendió la alerta.</param>
+    Task<VehiculoDto> EditarAsync(Guid id, EditarVehiculoRequest request, Guid administradorId);
 }

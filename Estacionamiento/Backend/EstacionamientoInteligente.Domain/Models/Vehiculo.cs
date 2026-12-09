@@ -55,6 +55,9 @@ public class Vehiculo : EntidadBase
             Tipo = tipo;
     }
 
+    /// <summary>El administrador fija el tipo a mano; a diferencia de <see cref="ActualizarTipo"/>, acepta cualquier valor.</summary>
+    public void CambiarTipo(TipoVehiculo tipo) => Tipo = tipo;
+
     public void AsignarUsuario(Guid? usuarioId) => UsuarioId = usuarioId;
 
     /// <summary>

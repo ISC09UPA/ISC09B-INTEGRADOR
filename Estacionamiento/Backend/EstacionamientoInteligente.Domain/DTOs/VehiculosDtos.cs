@@ -34,3 +34,11 @@ public sealed record AltaVehiculoRequest(
     [EmailAddress] string? CorreoUsuario);
 
 public sealed record CorregirPlacaRequest([Required] string Placa);
+
+/// <summary>Edición de un vehículo desde la pantalla 6 (por ejemplo, uno que registró el escáner).</summary>
+/// <param name="Placa">Null o vacía para dejar la que tiene.</param>
+/// <param name="CorreoUsuario">Correo de la cuenta del dueño; null o vacío para desligarlo de cualquier cuenta.</param>
+public sealed record EditarVehiculoRequest(
+    string? Placa,
+    TipoVehiculo Tipo,
+    string? CorreoUsuario);

@@ -58,7 +58,8 @@ public class Acceso : EntidadBase
     /// <summary>Está dentro del estacionamiento pero todavía no ocupa ningún cajón.</summary>
     public bool EnTransito => EstaAbierto && !Estacionado;
 
-    public void RegistrarSalida(DateTime hora, string foto)
+    /// <param name="foto">Foto de la cámara de la pluma; null si el administrador liberó el cajón a mano.</param>
+    public void RegistrarSalida(DateTime hora, string? foto)
     {
         if (!EstaAbierto)
             throw new ExcepcionDominio("Este acceso ya tiene registrada su salida.");

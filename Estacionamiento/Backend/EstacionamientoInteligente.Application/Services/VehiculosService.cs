@@ -91,15 +91,57 @@ public class VehiculosService(
             throw new ExcepcionConflicto($"Ya existe otro vehículo con la placa {otro.Placa!.Valor}.");
 
         vehiculo.CorregirPlaca(placa);
-
-        // Si tenía alerta de "placa no legible" pendiente, queda atendida por este administrador.
-        var pendientes = await alertas.ListarAsync(soloPendientes: true);
-        foreach (var alerta in pendientes.Where(a => a.Tipo == TipoAlerta.PlacaNoLegible && a.VehiculoId == vehiculo.Id))
-            alerta.Atender(administradorId, Ahora());
+        await AtenderAlertasDePlacaAsync(vehiculo, administradorId);
 
         await unidadDeTrabajo.GuardarCambiosAsync();
 
         return await ADtoAsync(vehiculo);
+    }
+
+    public async Task<VehiculoDto> EditarAsync(Guid id, EditarVehiculoRequest request, Guid administradorId)
+    {
+        var vehiculo = await ObtenerAsync(id);
+
+        if (!string.IsNullOrWhiteSpace(request.Placa))
+        {
+            var placa = Placa.Crear(request.Placa); // 400 si no es válida
+            if (vehiculo.Placa?.Valor != placa.Valor)
+            {
+                var otro = await vehiculos.ObtenerPorPlacaAsync(placa);
+                if (otro is not null && otro.Id != vehiculo.Id)
+                    throw new ExcepcionConflicto($"Ya existe otro vehículo con la placa {otro.Placa!.Valor}.");
+
+                vehiculo.CorregirPlaca(placa);
+                await AtenderAlertasDePlacaAsync(vehiculo, administradorId);
+            }
+        }
+
+        vehiculo.CambiarTipo(request.Tipo);
+
+        Usuario? dueno = null;
+        if (!string.IsNullOrWhiteSpace(request.CorreoUsuario))
+        {
+            dueno = await usuarios.ObtenerPorCorreoAsync(Usuario.NormalizarCorreo(request.CorreoUsuario))
+                ?? throw new ExcepcionNoEncontrado($"No existe un usuario con el correo {request.CorreoUsuario}.");
+        }
+        vehiculo.AsignarUsuario(dueno?.Id);
+
+        await unidadDeTrabajo.GuardarCambiosAsync();
+
+        // El correo se toma del dueño recién asignado, no de la relación que ya estaba cargada.
+        var abierto = await accesos.ObtenerAbiertoDeVehiculoAsync(vehiculo.Id);
+        var ultimaSalida = abierto is null
+            ? (await accesos.ObtenerUltimoDeVehiculoAsync(vehiculo.Id))?.HoraSalida
+            : null;
+        return ADto(vehiculo, abierto, ultimaSalida, dueno?.Correo);
+    }
+
+    /// <summary>Si el vehículo tenía alerta de "placa no legible" pendiente, queda atendida por este administrador.</summary>
+    private async Task AtenderAlertasDePlacaAsync(Vehiculo vehiculo, Guid administradorId)
+    {
+        var pendientes = await alertas.ListarAsync(soloPendientes: true);
+        foreach (var alerta in pendientes.Where(a => a.Tipo == TipoAlerta.PlacaNoLegible && a.VehiculoId == vehiculo.Id))
+            alerta.Atender(administradorId, Ahora());
     }
 
     private async Task<Vehiculo> ObtenerAsync(Guid id) =>

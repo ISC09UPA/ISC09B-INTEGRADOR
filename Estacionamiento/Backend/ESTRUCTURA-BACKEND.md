@@ -133,6 +133,7 @@ Roles: 👤 usuario · 🛠 administrador · ✅ ambos.
 |---|---|---|
 | `GET /api/cajones` | ✅ | Pantalla 2 (mapa): los 4 cajones con estado y `esMio`, libres/total y estado de la pluma. |
 | `GET /api/cajones/{numero}` | ✅ | Pantalla 3 (detalle): foto, placa, tipo, hora de entrada, estancia y hora de salida. El usuario solo ve el detalle de su propio auto; el administrador ve todos. |
+| `POST /api/cajones/{numero}/liberar` | ✅ | Pantalla 3 (detalle), solo admin: botón "Liberar cajón". Si hay un auto registrado le registra la salida sin foto (el historial no se borra) y deja el cajón libre. Si la Pi sigue viendo algo en ese sensor, se vuelve a ocupar. |
 
 ### Historial (usuario)
 | Método y ruta | Rol | Descripción |
@@ -156,6 +157,7 @@ Roles: 👤 usuario · 🛠 administrador · ✅ ambos.
 | `PATCH /api/vehiculos/{id}/baja` | 🛠 | Dar de baja. |
 | `PATCH /api/vehiculos/{id}/reactivar` | 🛠 | Reactivar. |
 | `PATCH /api/vehiculos/{id}/placa` | 🛠 | Corregir una "placa no legible": `{placa}`. |
+| `PATCH /api/vehiculos/{id}` | ✅ | Pantalla 6: editar placa (opcional), tipo y correo del dueño, por ejemplo de un auto que registró el escáner. Correo vacío lo desliga de la cuenta. Si se le pone placa a uno "no legible", su alerta queda atendida. |
 
 ### Escáner y pluma (admin)
 | Método y ruta | Rol | Descripción |
@@ -187,6 +189,7 @@ El hub está en `/hubs/estacionamiento` y pide JWT (por query string `access_tok
 | `CajonActualizado` | todos | `{numero, estado, libres, total}` |
 | `PlumaActualizada` | todos | `{abierta, fecha}` |
 | `AccesoRegistrado` | admins y el dueño del auto | `{tipo, placa, cajon, hora}` |
+| `VehiculoEstacionado` | admins y el dueño del auto | `{cajon, placa, hora}`: el sensor ligó al auto que entró con ese cajón |
 | `AlertaCreada` | admins | el mismo `AlertaDto` que devuelve `GET /api/alertas` |
 
 ---

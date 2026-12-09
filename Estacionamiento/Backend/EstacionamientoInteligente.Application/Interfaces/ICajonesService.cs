@@ -21,4 +21,12 @@ public interface ICajonesService
     /// Lo llaman la maqueta (Service Bus) y la simulación.
     /// </summary>
     Task RegistrarCambioSensorAsync(int numero, bool ocupado, DateTime fecha);
+
+    /// <summary>
+    /// El administrador libera un cajón a mano (por ejemplo, después de una prueba).
+    /// Si hay un auto registrado en el cajón, se le registra la salida sin foto; el historial no se borra.
+    /// Si el cajón ya está libre no hace nada. Lanza <c>ExcepcionNoEncontrado</c> si el cajón no existe.
+    /// </summary>
+    /// <remarks>Si la Pi sigue viendo algo en ese sensor, el cajón se vuelve a ocupar con su siguiente lectura.</remarks>
+    Task LiberarAsync(int numero);
 }
