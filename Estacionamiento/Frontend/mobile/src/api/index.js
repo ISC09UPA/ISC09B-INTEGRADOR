@@ -17,6 +17,10 @@ export const auth = {
   registro: (datos) => pedir('POST', '/api/auth/registro', { cuerpo: datos }),
   /** → { id, nombre, correo, rol, placas: ["ABC-123-A"] } */
   yo: () => pedir('GET', '/api/auth/yo'),
+  /** "¿Olvidaste tu contraseña?" paso 1: manda un código de 6 dígitos al correo (responde igual aunque no exista). */
+  recuperar: (correo) => pedir('POST', '/api/auth/recuperar', { cuerpo: { correo } }),
+  /** Paso 2: { correo, codigo, nuevaContrasena } */
+  restablecer: (datos) => pedir('POST', '/api/auth/restablecer', { cuerpo: datos }),
 };
 
 // ---- Cajones (pantallas 2 y 3) ----

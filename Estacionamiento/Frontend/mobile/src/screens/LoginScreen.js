@@ -9,7 +9,6 @@ import {
   Platform,
   ScrollView,
   ActivityIndicator,
-  Alert,
 } from "react-native";
 import { auth } from "../api";
 import { MensajeError } from "../components/EstadoCarga";
@@ -22,7 +21,7 @@ const ROLES = [
 ];
 
 /** onLogin recibe la respuesta del back: { token, expira, usuario }. */
-export default function LoginScreen({ onLogin, onCrearCuenta }) {
+export default function LoginScreen({ onLogin, onCrearCuenta, onOlvideContrasena }) {
   const [role, setRole] = useState("Usuario");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -44,10 +43,6 @@ export default function LoginScreen({ onLogin, onCrearCuenta }) {
       setEnviando(false);
     }
   };
-
-  // Recuperar contraseña por correo está planeado para después.
-  const olvideContrasena = () =>
-    Alert.alert("Próximamente", "Pronto podrás recuperar tu contraseña por correo. Por ahora, pídele ayuda al administrador.");
 
   return (
     <KeyboardAvoidingView
@@ -145,7 +140,7 @@ export default function LoginScreen({ onLogin, onCrearCuenta }) {
             )}
           </Pressable>
 
-          <Pressable style={styles.linkBtn} onPress={olvideContrasena}>
+          <Pressable style={styles.linkBtn} onPress={onOlvideContrasena}>
             <Text style={styles.linkText}>¿Olvidaste tu contraseña?</Text>
           </Pressable>
 

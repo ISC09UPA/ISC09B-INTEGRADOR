@@ -3,6 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import LoginScreen from './src/screens/LoginScreen';
 import RegisterScreen from './src/screens/RegisterScreen';
+import RecoverPasswordScreen from './src/screens/RecoverPasswordScreen';
 import MapScreen from './src/screens/MapScreen';
 import SlotDetailScreen from './src/screens/SlotDetailScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
@@ -33,6 +34,7 @@ export default function App() {
   // session: la respuesta del login o registro → { token, expira, usuario: { id, nombre, correo, rol, placas } }
   const [session, setSession] = useState(null);
   const [registrando, setRegistrando] = useState(false);
+  const [recuperando, setRecuperando] = useState(false); // "¿Olvidaste tu contraseña?"
   const [tab, setTab] = useState('mapa');
   const [selectedSlot, setSelectedSlot] = useState(null); // número de cajón
   const [verAlertas, setVerAlertas] = useState(false);
@@ -52,8 +54,14 @@ export default function App() {
         <StatusBar style="light" />
         {registrando ? (
           <RegisterScreen onRegistrado={iniciarSesion} onVolver={() => setRegistrando(false)} />
+        ) : recuperando ? (
+          <RecoverPasswordScreen onVolver={() => setRecuperando(false)} />
         ) : (
-          <LoginScreen onLogin={iniciarSesion} onCrearCuenta={() => setRegistrando(true)} />
+          <LoginScreen
+            onLogin={iniciarSesion}
+            onCrearCuenta={() => setRegistrando(true)}
+            onOlvideContrasena={() => setRecuperando(true)}
+          />
         )}
       </>
     );
