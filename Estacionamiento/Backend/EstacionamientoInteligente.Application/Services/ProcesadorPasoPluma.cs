@@ -123,7 +123,7 @@ public class ProcesadorPasoPluma(
             TieneEntradaAbierta: abierto is not null,
             UltimoPasoMismaPlaca: ultimoPaso,
             CajonesLibres: await cajones.ContarLibresAsync(),
-            AutosEnTransito: (await accesos.ObtenerEnTransitoAsync()).Count,
+            AutosEnTransito: ReglasAcceso.ContarEnTransito(await accesos.ObtenerEnTransitoAsync(), ahora),
             Ahora: ahora);
 
         return new Situacion(placa, vehiculo, abierto, ReglasAcceso.Decidir(contexto));

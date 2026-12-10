@@ -20,7 +20,8 @@ public class EscanerService(
     IComandosMaqueta comandos,
     IVehiculoDao vehiculos,
     IAccesoDao accesos,
-    ICajonDao cajones) : IEscanerService
+    ICajonDao cajones,
+    TimeProvider reloj) : IEscanerService
 {
     /// <summary>Límite de la foto que acepta la pantalla 7.</summary>
     public const long TamanoMaximoBytes = 4 * 1024 * 1024;
@@ -49,7 +50,7 @@ public class EscanerService(
 
         var lugares = ReglasAcceso.LugaresDisponibles(
             await cajones.ContarLibresAsync(),
-            (await accesos.ObtenerEnTransitoAsync()).Count);
+            ReglasAcceso.ContarEnTransito(await accesos.ObtenerEnTransitoAsync(), reloj.GetUtcNow().UtcDateTime));
 
         return new AnalisisPlacaDto(
             placa?.Valor,

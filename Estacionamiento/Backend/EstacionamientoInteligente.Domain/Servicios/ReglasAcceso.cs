@@ -43,6 +43,13 @@ public static class ReglasAcceso
     public static readonly TimeSpan TiempoMaximoSinCajon = TimeSpan.FromMinutes(10);
 
     /// <summary>
+    /// Tiempo que un auto sin cajón sigue apartando un lugar. En la maqueta, si no se estacionó
+    /// en este tiempo ya no está en el carril (o salió sin que se leyera su placa), así que deja
+    /// de restar lugares. La alerta de <see cref="TiempoMaximoSinCajon"/> sigue saliendo igual.
+    /// </summary>
+    public static readonly TimeSpan VentanaTransito = TimeSpan.FromMinutes(2);
+
+    /// <summary>
     /// Decide si la pluma abre y si el paso es entrada o salida.
     /// La cámara no sabe hacia dónde va el auto: lo que distingue una salida
     /// es que la placa ya tenga una entrada abierta.
@@ -61,7 +68,12 @@ public static class ReglasAcceso
         if (c.TieneEntradaAbierta)
             return new DecisionPaso(AccionPluma.Abrir, TipoPaso.Salida, MotivoDecision.SalidaRegistrada);
 
-        // 3. Es una entrada (incluye placa no legible y autos que salen sin entrada registrada):
+        // 3. Placa no legible: no se sabe si entra o sale, así que siempre abre para no dejar
+        //    a nadie atrapado. Se registra como entrada y se crea la alerta para corregir la placa.
+        if (!c.PlacaLegible)
+            return new DecisionPaso(AccionPluma.Abrir, TipoPaso.Entrada, MotivoDecision.EntradaPermitida);
+
+        // 4. Es una entrada (incluye autos que salen sin entrada registrada):
         //    abre solo si hay lugar, sin importar la placa.
         return LugaresDisponibles(c.CajonesLibres, c.AutosEnTransito) > 0
             ? new DecisionPaso(AccionPluma.Abrir, TipoPaso.Entrada, MotivoDecision.EntradaPermitida)
@@ -75,6 +87,10 @@ public static class ReglasAcceso
     /// </summary>
     public static int LugaresDisponibles(int cajonesLibres, int autosEnTransito) =>
         Math.Max(0, cajonesLibres - autosEnTransito);
+
+    /// <summary>Autos sin cajón que todavía apartan lugar: los que llevan menos de <see cref="VentanaTransito"/>.</summary>
+    public static int ContarEnTransito(IEnumerable<Acceso> enTransito, DateTime ahora) =>
+        enTransito.Count(a => a.EnTransito && ahora - (a.SinCajonDesde ?? a.HoraEntrada) < VentanaTransito);
 
     /// <summary>
     /// Un sensor detectó un auto: se asigna el cajón al acceso abierto
