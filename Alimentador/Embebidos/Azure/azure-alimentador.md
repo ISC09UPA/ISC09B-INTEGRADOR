@@ -1,10 +1,59 @@
 # Azure — Configuración completa del Alimentador Inteligente
 
-Guía para montar en Azure todo lo que usa el proyecto: base de datos, backend, almacenamiento de archivos, panel de administración y el workspace de ML. Todo con la **Azure CLI**, para que se pueda repetir y documentar en el README.
+Guía para montar en Azure todo lo que usa el proyecto: base de datos, backend, almacenamiento de archivos, panel de administración, el workspace de ML y los cuatro servicios de las funciones nuevas (correo de alertas, mapa de tiendas, cola de alertas e identificación de la mascota por foto). Todo con la **Azure CLI**, para que se pueda repetir y documentar en el README.
 
 **Shell:** los comandos están escritos para **PowerShell 7** en Windows (`winget install -e --id Microsoft.PowerShell`). También funcionan en Windows PowerShell 5.1. Si alguien del equipo usa bash o fish, al final hay una tabla de equivalencias.
 
-**Región:** todo va en **Canada Central** (`canadacentral`), la misma del workspace `spencerML`. La única excepción es el Static Web App del panel, que no existe en esa región (sección 7).
+**Región:** todo va en **Canada Central** (`canadacentral`), la misma del workspace `spencerML`. Hay dos excepciones, y cada una se explica en su sección: el Static Web App del panel, que no existe en esa región (sección 9), y los servicios nuevos que la suscripción no ofrezca ahí (sección 5).
+
+---
+
+## Ruta rápida (automatizada)
+
+`aprovisionar.ps1` hace todo lo de esta guía en orden y es **idempotente**: revisa qué existe y solo crea lo que falta. Si un paso falla, se corrige la causa y se vuelve a correr sin repetir lo ya hecho. Las secciones de abajo quedan como referencia de lo que hace cada paso.
+
+```powershell
+cd Alimentador\Embebidos\Azure
+az login
+
+# 1. Una sola vez: copiar la plantilla y poner la contraseña de PostgreSQL.
+#    Si ya tienes un variables.ps1 de antes, déjalo: cargar-variables.ps1 completa lo nuevo con valores por defecto.
+Copy-Item variables.example.ps1 variables.ps1   # solo si no existe
+notepad variables.ps1
+
+# 2. Revisar sin crear nada: qué existe, qué falta, proveedores, extensiones y si el modelo de OpenAI está en la región
+.\aprovisionar.ps1 -SoloValidar
+
+# 3. Todo: infraestructura, servicios, roles, app settings, migraciones, API, panel y verificación
+.\aprovisionar.ps1 -Admin 'tu-correo@alumnos.upa.edu.mx'
+```
+
+| Opción | Para qué |
+| --- | --- |
+| `-SoloValidar` | Modo de solo lectura: no crea ni cambia nada |
+| `-SinDeploy` | Solo infraestructura y configuración, sin migraciones ni publicar la API o el panel |
+| `-Omitir Panel,DeployPanel` | Salta pasos por nombre |
+| `-Admin 'correo'` | Correos que se vuelven administradores al iniciar sesión |
+
+**Pasos:**
+1. **Prerequisitos:** `az`, sesión, extensión `communication`, proveedores registrados, `dotnet` y `node`.
+2. **GrupoRecursos**
+3. **PostgreSQL:** servidor, firewall para Azure y para tu IP actual, y base `feeder`.
+4. **Storage:** cuenta, tu permiso y contenedores.
+5. **AppService:** plan B1, webapp .NET 10, WebSockets, Always On e identidad administrada con permiso al Blob.
+6. **Panel:** Static Web App.
+7. **Servicios** (`configurar-api.ps1`): correo, Maps, Service Bus, OpenAI, roles y app settings.
+8. **Migraciones:** `dotnet ef database update`.
+9. **DeployApi** (`deploy.ps1`): pruebas y zip deploy.
+10. **DeployPanel:** compila el panel con la URL de la API y lo publica.
+11. **Verificar:** espera `/health` y corre `verificar.ps1`.
+
+**Al final** muestra una tabla con el estado y la duración de cada paso, y deja el registro en `logs/aprovisionar-<fecha>.log`, que Git ignora. Nunca imprime contraseñas, llaves ni la cadena de PostgreSQL.
+
+**Lo que queda a mano:**
+- **Cuota de Azure OpenAI:** si la suscripción no tiene cuota para el modelo en la región, `-SoloValidar` lo avisa. Cambia `$AOAI_LOC` o pide la cuota en el portal y vuelve a correr el script.
+- **APK nuevo:** `cd ..\..\Frontend\mobile; npx eas-cli@latest build -p android --profile preview`.
+- **Raspberry Pi y ESP32:** sección 11.
 
 ---
 
@@ -15,9 +64,14 @@ Guía para montar en Azure todo lo que usa el proyecto: base de datos, backend, 
 | Grupo de recursos `rg-alimentador` | Agrupa todo; borrarlo borra todo | — | — |
 | **Azure Database for PostgreSQL – Flexible Server** | BD del backend | Burstable **B1MS**, 32 GB | Gratis 750 h/mes los primeros 12 meses (si la cuenta es nueva); después ~US$13–15/mes |
 | **App Service** (Linux) | API .NET 10 + SignalR + tareas en segundo plano | **B1** | ~US$13/mes de los créditos |
-| **Storage Account** (Blob) | Fotos dudosas, modelos `.tflite` y firmware para OTA | Standard LRS | Centavos al mes |
+| **Storage Account** (Blob) | Fotos dudosas, fotos de identificación, modelos `.tflite` y firmware para OTA | Standard LRS | Centavos al mes |
 | **Static Web Apps** | Panel de administradores (React + Fluent 2) | Free | Gratis |
 | **Azure ML** (`spencerML`, ya existe) | Entrenar y versionar el modelo | Clúster CPU con mínimo 0 nodos | Solo mientras entrena |
+| **Communication Services + Email** | Correo de las alertas importantes (sección 5.1) | Dominio administrado por Azure (`AzureManagedDomain`) | Sin cuota fija; se paga por correo enviado (centavos al mes) |
+| **Azure Maps** | Pantalla de tiendas cercanas (sección 5.2) | **Gen2**, SKU **G2** | Unos miles de transacciones gratis al mes por API; después centavos |
+| **Service Bus** | Cola de las alertas que después salen por push y correo (sección 5.3) | **Basic** | ~US$0.05 por millón de operaciones: centavos |
+| **Azure OpenAI** | Identificar a la mascota por foto (sección 5.4) | **S0** con un deployment de `gpt-5.4-mini` GlobalStandard | ~US$0.15 por millón de tokens de entrada: menos de un centavo por foto |
+| Contenedor `identificaciones` (dentro del Storage) | Fotos que se mandan a Azure OpenAI | — | Sin costo aparte del Storage |
 
 **No hace falta en Azure:**
 
@@ -81,6 +135,8 @@ $PG_CONN  = "Host=$PG.postgres.database.azure.com;Port=5432;Database=feeder;User
 ```
 
 **Reglas de la contraseña:** mínimo 8 caracteres con mayúsculas, minúsculas, números y símbolo, y **sin** `& | ^ < > % " ;`. En Windows `az` es un `.cmd` que pasa por `cmd.exe`, y esos caracteres se interpretan antes de llegar a Azure; el `;` además rompe la cadena de conexión. Símbolos seguros: `! - _ . @ # *`.
+
+Los nombres de los servicios nuevos (`$ACS`, `$ACS_EMAIL`, `$ACS_DOMINIO`, `$ACS_DATOS`, `$MAPS`, `$SB`, `$SB_COLA`, `$AOAI`, `$AOAI_LOC`, `$AOAI_MODELO`, `$AOAI_VERSION`, `$AOAI_SKU`, `$AOAI_CAPACIDAD`) ya vienen en `azure/variables.example.ps1`, todos derivados de `$SUFIJO`: cópialos a tu `variables.ps1` sin cambiarles la forma.
 
 Las comillas importan en PowerShell: `'simples'` es texto literal; `"dobles"` reemplaza las variables. Por eso la contraseña va entre simples y las cadenas que arman nombres van entre dobles.
 
@@ -162,8 +218,10 @@ Desde la carpeta del backend, con tu IP ya permitida:
 
 ```powershell
 dotnet tool update --global dotnet-ef        # debe quedar en 10.x
-dotnet ef database update -p PetFeeder.Api --connection $PG_CONN
-dotnet ef migrations list -p PetFeeder.Api --connection $PG_CONN   # ninguna debe decir (Pending)
+dotnet ef database update --project AlimentadorInteligente.Infrastructure `
+  --startup-project AlimentadorInteligente.API --connection $PG_CONN
+dotnet ef migrations list --project AlimentadorInteligente.Infrastructure `
+  --startup-project AlimentadorInteligente.API --connection $PG_CONN   # ninguna debe decir (Pending)
 ```
 
 ---
@@ -185,7 +243,8 @@ az role assignment create --assignee $YO --role "Storage Blob Data Contributor" 
 Espera 1–2 minutos a que el permiso se propague y crea los contenedores (todos privados):
 
 ```powershell
-foreach ($c in 'fotos-dudosas', 'modelos', 'firmware') {
+# 'ota' e 'identificaciones' los usa el backend; configurar-api.ps1 también los crea
+foreach ($c in 'fotos-dudosas', 'modelos', 'firmware', 'ota', 'identificaciones') {
     az storage container create --account-name $ST -n $c --auth-mode login
 }
 ```
@@ -195,6 +254,8 @@ foreach ($c in 'fotos-dudosas', 'modelos', 'firmware') {
 | `fotos-dudosas` | La Pi (con URL SAS que le da la API) | Ustedes, para revisar y armar el siguiente dataset |
 | `modelos` | Ustedes, después de entrenar | La Pi, para la OTA del modelo |
 | `firmware` | Ustedes / GitHub Actions | La Pi, para la OTA del firmware |
+| `ota` | `deploy.ps1` y ustedes (firmware y modelo vigentes) | La Pi, con la URL SAS de `/api/device/ota/latest` |
+| `identificaciones` | La API, con la foto que sube el usuario | La API, con una URL SAS de 15 minutos para mostrarla |
 
 ### Borrar fotos dudosas viejas (RNF-10, privacidad)
 
@@ -313,7 +374,7 @@ Comprueba que la cadena de conexión llegó completa (debe terminar en `Ssl Mode
 az webapp config appsettings list -g $RG -n $API --query "[?name=='ConnectionStrings__Default'].value" -o tsv
 ```
 
-El CORS del panel (`Cors__Origins__0`) se agrega en la sección 7, cuando ya tengas su URL.
+El CORS del panel (`Cors__Origenes__0`) se agrega en la sección 9, cuando ya tengas su URL. Los endpoints de los servicios de la sección 5 los escribe `configurar-api.ps1`; no hay que copiarlos a mano.
 
 En .NET, `__` equivale a `:`; por eso `Jwt__Key` llena `Jwt:Key` del `appsettings.json`. Los valores de Azure **reemplazan** a los del archivo, así que en Git nunca va la clave real. La `$JWT_KEY` solo vive en Azure; si cierras la terminal no pasa nada, no la necesitas de nuevo (cambiarla cierra la sesión de todos los usuarios).
 
@@ -321,9 +382,211 @@ Aunque el servidor esté en Canadá, la zona horaria de la lógica es la de Méx
 
 ---
 
-## 5. Cambios en el backend para producción
+## 5. Servicios de alertas, mapas, correo e identificación por foto
 
-### 5.1 `/health`, CORS desde la configuración y Scalar
+Cuatro servicios para las funciones nuevas: el correo de las alertas, el mapa de tiendas cercanas, la cola de alertas y el modelo de visión que identifica a la mascota. Todos van en `$LOC` y en el mismo grupo de recursos, y los que lo necesitan dan permiso a la **identidad administrada del App Service** de la sección 4.
+
+Si la suscripción todavía no tiene registrados los proveedores, se registran una vez (si ya lo están, el comando no hace nada):
+
+```powershell
+foreach ($p in 'Microsoft.Communication', 'Microsoft.Maps', 'Microsoft.ServiceBus', 'Microsoft.CognitiveServices') {
+    az provider register -n $p --wait
+}
+```
+
+Estos comandos se pueden correr a mano; `azure/configurar-api.ps1` hace lo mismo (crea lo que falte, asigna los roles y copia endpoints y nombres al App Service), así que están aquí para entenderlo y para poder repetirlo paso a paso.
+
+### 5.1 Correo de las alertas (Communication Services + Email)
+
+```powershell
+# Recurso de Communication Services: el "sobre" y el endpoint que usa el backend
+az communication create -g $RG -n $ACS -l global --data-location $ACS_DATOS
+
+# Servicio de correo
+az communication email create -g $RG -n $ACS_EMAIL -l global --data-location $ACS_DATOS
+
+# Dominio administrado por Azure: viene verificado, no hay dominio que comprar ni DNS que tocar
+az communication email domain create -g $RG --email-service-name $ACS_EMAIL `
+  -n $ACS_DOMINIO --domain-management AzureManaged
+
+# El dominio tiene que quedar vinculado al recurso de Communication Services para poder enviar
+$DOMINIO_ID = az communication email domain show -g $RG --email-service-name $ACS_EMAIL `
+  -n $ACS_DOMINIO --query id -o tsv
+az communication update -g $RG -n $ACS --linked-domains $DOMINIO_ID
+```
+
+`-l global` es lo correcto: los recursos de Communication Services son globales. La región que se elige de verdad es el `--data-location`, que decide en qué geografía se procesan los correos (`United States`, `Europe`, `Asia Pacific`, …; la lista exacta la imprime `az communication email create --help`). México no aparece en esa lista, así que se usa la más cercana; el data-location no cambia el grupo de recursos ni la latencia de la API.
+
+Los dos datos que necesita el backend:
+
+```powershell
+$EMAIL_ENDPOINT = az communication show -g $RG -n $ACS --query hostName -o tsv
+$EMAIL_DOMINIO  = az communication email domain show -g $RG --email-service-name $ACS_EMAIL `
+  -n $ACS_DOMINIO --query fromSenderDomain -o tsv
+
+$EMAIL_ENDPOINT                  # → https://acs-alimentador-XXXX.xxxx.communication.azure.com
+"DoNotReply@$EMAIL_DOMINIO"      # → DoNotReply@xxxxxxxx-....azurecomm.net
+```
+
+`hostName` ya viene con `https://` y es el valor de `Email__Endpoint`; el remitente completo va en `Email__Remitente`. El prefijo `DoNotReply` lo fija Azure en un dominio administrado: para usar `alertas@alimentador.mx` habría que registrar un dominio propio y pegar los registros SPF y DKIM que da el portal.
+
+Alternativa si la suscripción no permite autenticar el correo con la identidad administrada: el recurso también acepta una cadena de conexión.
+
+```powershell
+az communication list-key -g $RG -n $ACS --query primaryConnectionString -o tsv
+```
+
+Ese valor **es una llave**: va como app setting `Email__ConnectionString` y nunca al repositorio. `configurar-api.ps1` no lo escribe; si lo necesitan, se agrega a mano:
+
+```powershell
+az webapp config appsettings set -g $RG -n $API --settings "Email__ConnectionString=<cadena>" -o none
+```
+
+Comprobar:
+
+```powershell
+az communication show -g $RG -n $ACS --query '{estado:properties.provisioningState, endpoint:hostName}' -o table
+az communication email domain show -g $RG --email-service-name $ACS_EMAIL -n $ACS_DOMINIO `
+  --query '{remitente:fromSenderDomain, estado:verificationStatus}' -o table
+```
+
+Costo: el dominio administrado no se cobra y el envío se factura por correo (fracción de centavo); con el volumen de las alertas de un cuatrimestre son centavos.
+
+### 5.2 Azure Maps (pantalla de tiendas cercanas)
+
+```powershell
+az maps account create -g $RG -n $MAPS -l $LOC --sku G2 --kind Gen2
+
+$MAPS_ID        = az maps account show -g $RG -n $MAPS --query id -o tsv
+$MAPS_CLIENT_ID = az maps account show -g $RG -n $MAPS --query properties.uniqueId -o tsv
+
+az role assignment create --assignee $API_PRINCIPAL --role "Azure Maps Data Reader" --scope $MAPS_ID
+```
+
+`$API_PRINCIPAL` es el `principalId` de la identidad administrada del App Service (sección 4; `configurar-api.ps1` lo crea si falta).
+
+- Gen2 es la única generación que se vende: `--sku G2` y `--kind Gen2` van juntos. Las cuentas viejas eran Gen1 con SKU S0/S1 y las migró Azure solo.
+- `properties.uniqueId` es el `AzureMaps__ClientId`: con él y el scope `https://atlas.microsoft.com/.default`, tanto la API como el Web SDK del móvil piden token a Entra ID, sin llaves. Si tu versión de la CLI imprime el `uniqueId` en la raíz del JSON, `--query uniqueId` da lo mismo (el script de configuración prueba las dos formas).
+- Cuando todo funcione con el token, se puede apagar la autenticación por llave: `az maps account update -g $RG -n $MAPS --disable-local-auth true`. Si la apagan, `AzureMaps__SubscriptionKey` deja de servir.
+- Para probar en una PC sin rol asignado: `az maps account keys list -g $RG -n $MAPS --query primaryKey -o tsv` y ese valor va en `AzureMaps__SubscriptionKey` (solo desarrollo, nunca en Git).
+
+Comprobar:
+
+```powershell
+az maps account show -g $RG -n $MAPS --query '{estado:properties.provisioningState, sku:sku.name, clientId:properties.uniqueId}' -o table
+az role assignment list --assignee $API_PRINCIPAL --scope $MAPS_ID --query '[].roleDefinitionName' -o tsv
+```
+
+Costo: Gen2 cobra por transacción y cada API trae un margen gratis al mes (unas 5,000 transacciones en las de mapa base y búsqueda, según la página de precios vigente). La pantalla de tiendas no llega ni al 10 % de eso.
+
+### 5.3 Service Bus (cola de alertas)
+
+```powershell
+az servicebus namespace create -g $RG -n $SB -l $LOC --sku Basic
+
+az servicebus queue create -g $RG --namespace-name $SB -n $SB_COLA `
+  --max-delivery-count 10 --lock-duration PT1M
+
+$SB_ID = az servicebus namespace show -g $RG -n $SB --query id -o tsv
+az role assignment create --assignee $API_PRINCIPAL --role "Azure Service Bus Data Sender"   --scope $SB_ID
+az role assignment create --assignee $API_PRINCIPAL --role "Azure Service Bus Data Receiver" --scope $SB_ID
+```
+
+- **Basic** es lo que pide una cola de alertas: solo colas (ni temas, ni sesiones, ni particiones) y sin cuota fija, ~US$0.05 por millón de operaciones.
+- `--max-delivery-count 10`: un mensaje que falla 10 veces va a la cola de no entregados (`$deadletterqueue`). En Basic el *dead-letter* de los mensajes vencidos está siempre encendido; en Standard y Premium se controla con `--enable-dead-lettering-on-message-expiration true`.
+- `--lock-duration PT1M` es el valor por defecto (mínimo `PT5S`, máximo `PT5M`); queda explícito para que se lea en el comando.
+- La deduplicación real (`--enable-duplicate-detection`) pide Standard como mínimo; con Basic la idempotencia la da `Alerta.NotificadaEn`, que es lo que revisa el consumidor.
+- Van **dos roles**: *Data Sender* para publicar desde la API y *Data Receiver* para el proceso en segundo plano que despacha push y correo. Es la misma identidad, de ahí que necesite los dos.
+
+El nombre que espera la app es `$SB.servicebus.windows.net`, que va en `ServiceBus__FullyQualifiedNamespace`, y `$SB_COLA` en `ServiceBus__Cola`. Si no se configura, el backend despacha la alerta dentro del mismo proceso: así funciona en local y en las pruebas.
+
+Comprobar:
+
+```powershell
+az servicebus namespace show -g $RG -n $SB --query '{estado:status, endpoint:serviceBusEndpoint}' -o table
+az servicebus queue show -g $RG --namespace-name $SB -n $SB_COLA `
+  --query '{estado:status, reintentos:maxDeliveryCount, bloqueo:lockDuration, enEspera:countDetails.activeMessageCount, noEntregados:countDetails.deadLetterMessageCount}' -o table
+```
+
+### 5.4 Azure OpenAI (identificación por foto)
+
+Primero, confirmar que el modelo existe en la región (la tabla trae nombre, versión y SKU de cada modelo):
+
+```powershell
+az cognitiveservices model list -l $AOAI_LOC -o table
+```
+
+```powershell
+az cognitiveservices account create -g $RG -n $AOAI -l $AOAI_LOC `
+  --kind OpenAI --sku S0 --custom-domain $AOAI --yes
+
+az cognitiveservices account deployment create -g $RG -n $AOAI `
+  --deployment-name $AOAI_MODELO --model-format OpenAI `
+  --model-name $AOAI_MODELO --model-version $AOAI_VERSION `
+  --sku-name $AOAI_SKU --sku-capacity $AOAI_CAPACIDAD
+
+$AOAI_ID = az cognitiveservices account show -g $RG -n $AOAI --query id -o tsv
+az role assignment create --assignee $API_PRINCIPAL --role "Cognitive Services OpenAI User" --scope $AOAI_ID
+```
+
+- `--kind OpenAI` es Azure OpenAI; `--sku S0` es el único nivel que hay.
+- `--custom-domain $AOAI` (con el `--yes`, porque no se puede cambiar después) deja el endpoint como `https://$AOAI.openai.azure.com/`. Sin él, el endpoint lleva un hash delante y sale igual en `properties.endpoint`, que es lo único que lee el backend.
+- El **nombre del deployment** es el que va en `AzureOpenAI__Deployment`; `--model-name` y `--model-version` son el modelo real. Se pueden cambiar sin tocar el código: edita `$AOAI_MODELO` / `$AOAI_VERSION` en `variables.ps1` y vuelve a correr el `deployment create` con otro nombre.
+- `--sku-capacity 10` son 10 mil tokens por minuto con `GlobalStandard`. Si sale un error de cuota, baja `$AOAI_CAPACIDAD` a 1.
+- **Si `gpt-5.4-mini` no está en `$LOC`**: igual que con el Static Web App, el recurso puede vivir en otra región. Pon `$AOAI_LOC = 'eastus2'` (o `westus3`) en `variables.ps1` y crea la cuenta ahí; el backend solo necesita el endpoint y una llamada por foto no se nota con 30–60 ms más. Los demás recursos se quedan donde están.
+
+Comprobar:
+
+```powershell
+az cognitiveservices account show -g $RG -n $AOAI --query '{estado:properties.provisioningState, endpoint:properties.endpoint}' -o table
+az cognitiveservices account deployment list -g $RG -n $AOAI `
+  --query '[].{deployment:name, modelo:properties.model.name, version:properties.model.version, sku:sku.name}' -o table
+```
+
+Costo: `gpt-5.4-mini` cobra ~US$0.15 por millón de tokens de entrada y ~US$0.60 por millón de salida. Una foto con su respuesta gasta del orden de 1–2 mil tokens, así que cada identificación cuesta menos de un centavo.
+
+### 5.5 Cómo queda en el App Service
+
+```powershell
+.\configurar-api.ps1
+```
+
+Ese script crea lo que falte, asigna los cuatro roles (Maps, Service Bus y Azure OpenAI) y escribe estos app settings (ninguno es secreto):
+
+| App setting | De dónde sale |
+| --- | --- |
+| `Email__Endpoint` | `hostName` del recurso de Communication Services |
+| `Email__Remitente` | `DoNotReply@` + `fromSenderDomain` del dominio |
+| `AzureMaps__ClientId` | `uniqueId` de la cuenta de Maps (alternativa: `AzureMaps__SubscriptionKey`, solo desarrollo) |
+| `ServiceBus__FullyQualifiedNamespace` | `$SB.servicebus.windows.net` |
+| `ServiceBus__Cola` | `$SB_COLA` (`alertas`) |
+| `AzureOpenAI__Endpoint` | `properties.endpoint` de la cuenta |
+| `AzureOpenAI__Deployment` | `$AOAI_MODELO` (`gpt-5.4-mini`) |
+
+Después, `.\verificar.ps1` comprueba que existan los servicios, la cola con sus 10 reintentos, el deployment, los roles de la identidad y esos app settings.
+
+---
+
+## 6. Cómo se usa cada servicio desde la app
+
+Sirve para saber qué se rompe si falta un recurso y qué pantalla revisar en la demostración.
+
+| Servicio | Pantalla o acción del usuario | Qué pasa por detrás |
+| --- | --- | --- |
+| **Blob Storage** (`identificaciones`) | *Identificar mascota*: el usuario toma o elige una foto | La API guarda `identificaciones/{usuarioId}/{guid}.jpg` y devuelve una URL SAS de 15 minutos en `fotoUrl` |
+| **Azure OpenAI** | La misma pantalla, después de subir la foto | `POST /api/identificaciones` manda la imagen al deployment y la respuesta llena especie, raza, tamaño, alimentación, hábitat, temperamento y cuidados |
+| **Blob Storage** (`ota`) | Cuando la Pi busca firmware o modelo nuevo | `/api/device/ota/latest` firma una URL SAS de lectura de 1 hora; la Pi descarga y valida el SHA-256 |
+| **Service Bus** (cola `alertas`) | Campana, notificación push y correo de la alerta | La API guarda la alerta, manda SignalR y publica `{ "alertaId": 123 }`; un servicio en segundo plano consume la cola y despacha push (Expo) y correo |
+| **Azure Maps** | *Tiendas cercanas*: mapa con las tiendas que venden el alimento | La app manda su GPS a `/api/tiendas/cercanas`; la API consulta Maps, ordena por distancia y devuelve hasta 60. `/api/tiendas/credencial-mapa` entrega el token de Entra ID que usa el Web SDK dentro del WebView |
+| **Email (Communication Services)** | *Ajustes* → interruptor "Recibir alertas por correo" | `PUT /api/auth/preferencias` guarda `Usuario.RecibirAlertasEmail`. Solo se manda correo de los tipos importantes (no comió, atasco, tolva baja, alimentador sin conexión, gateway sin conexión), uno por destinatario y sin exponer el correo de los demás |
+
+Si un servicio no está configurado, la app no se cae: tiendas e identificación responden **503** con `ProblemDetails` (la app muestra "no disponible") y las alertas se despachan dentro del mismo proceso, sin correo. Eso permite que alguien levante el backend en local con solo PostgreSQL y el Storage.
+
+---
+
+## 7. Cambios en el backend para producción
+
+### 7.1 `/health`, CORS desde la configuración y Scalar
 
 En `Program.cs`:
 
@@ -347,7 +610,7 @@ dotnet add PetFeeder.Api package Microsoft.Extensions.Diagnostics.HealthChecks.E
 
 Si el maestro quiere revisar la documentación en el servidor, saquen `MapOpenApi()` y `MapScalarApiReference()` del `if (IsDevelopment())`. Es documentación de la API, no expone datos.
 
-### 5.2 Blob Storage: URLs SAS para la Pi
+### 7.2 Blob Storage: URLs SAS para la Pi
 
 ```powershell
 dotnet add PetFeeder.Api package Azure.Storage.Blobs
@@ -422,7 +685,7 @@ requests.put(url, data=open(ruta, "rb"), headers={"x-ms-blob-type": "BlockBlob",
 
 ---
 
-## 6. Desplegar el backend
+## 8. Desplegar el backend
 
 ### Opción A — desde tu computadora (la más simple)
 
@@ -517,7 +780,7 @@ El filtro `paths` hace que solo se despliegue cuando cambia su carpeta, no por c
 
 ---
 
-## 7. Panel de administradores (Static Web Apps)
+## 9. Panel de administradores (Static Web Apps)
 
 Static Web Apps solo existe en algunas regiones (`eastus2`, `centralus`, `westus2`, `westeurope`, `eastasia`), y **Canada Central no está entre ellas**. No importa: es contenido estático que se sirve desde una red global, y el grupo de recursos puede seguir en Canada Central; solo el recurso del panel va en `eastus2`.
 
@@ -561,7 +824,7 @@ El panel se protege con el mismo JWT del backend (el campo de administrador en l
 
 ---
 
-## 8. Azure ML (`spencerML`)
+## 10. Azure ML (`spencerML`)
 
 El workspace ya existe en Canada Central. En vez de crear `ws-alimentador` como dice `modelo-alimentador.md`, apunten la CLI al suyo:
 
@@ -619,7 +882,7 @@ El `.ToLower()` deja el hash en minúsculas, igual que `sha256sum` en Linux, par
 
 ---
 
-## 9. Raspberry Pi y app
+## 11. Raspberry Pi y app
 
 Nada de esto se configura en el portal, pero depende de lo anterior:
 
@@ -638,28 +901,35 @@ La latencia de Aguascalientes a Canada Central ronda los 60–100 ms: no afecta 
 
 ---
 
-## 10. No gastar los créditos
+## 12. No gastar los créditos
 
 1. **Presupuesto con alerta:** portal → *Cost Management* → *Budgets* → nuevo presupuesto de US$25/mes en la suscripción, con alerta al 50 % y 90 % a sus correos.
 2. Clúster de ML siempre con `--min-instances 0`.
 3. Detener PostgreSQL cuando no lo usen por varios días (sección 2).
 4. En vacaciones, bajar el App Service a F1: `az appservice plan update -g $RG -n $PLAN --sku F1`.
-5. Al terminar el proyecto, después de la evaluación: `az group delete -n $RG` (borra todo menos el workspace de ML si está en otro grupo).
+5. Los servicios de la sección 5 cobran por uso (correos enviados, transacciones de mapa, operaciones de la cola y tokens), no por existir: no hay que apagarlos ni borrarlos entre clases. Lo único que se acumula son las fotos de `identificaciones`, que conviene borrar cuando ya no se usen.
+6. Al terminar el proyecto, después de la evaluación: `az group delete -n $RG` (borra todo menos el workspace de ML si está en otro grupo).
 
 ---
 
-## 11. Lista de verificación
+## 13. Lista de verificación
 
 - [ ] `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 - [ ] `azure/variables.ps1` con sufijo fijo, contraseña sin `& | ^ < > % " ;`, en el `.gitignore`
 - [ ] Grupo de recursos en `canadacentral`
 - [ ] PostgreSQL creado, regla `PermitirAzure` y la IP de cada integrante
 - [ ] Migraciones aplicadas contra Azure
-- [ ] Storage con `fotos-dudosas`, `modelos` y `firmware`, todos privados
+- [ ] Storage con `fotos-dudosas`, `modelos`, `firmware`, `ota` e `identificaciones`, todos privados
 - [ ] Regla de borrado de fotos a los 90 días
 - [ ] App Service B1 con .NET 10, HTTPS only, WebSockets, Always On y `/health`
 - [ ] Identidad administrada con "Storage Blob Data Contributor"
 - [ ] App settings: conexión (completa, hasta `Ssl Mode=Require`), `Jwt__Key`, zona horaria, Blob y CORS
+- [ ] Contenedores `ota` e `identificaciones` creados
+- [ ] Communication Services + Email con dominio `AzureManagedDomain` y remitente `DoNotReply@...`
+- [ ] Azure Maps Gen2 (SKU G2) con el rol "Azure Maps Data Reader" para la identidad de la API
+- [ ] Service Bus Basic con la cola `alertas` y los roles "Data Sender" y "Data Receiver"
+- [ ] Azure OpenAI S0 con el deployment del modelo de visión y el rol "Cognitive Services OpenAI User"
+- [ ] `configurar-api.ps1` corrido y `verificar.ps1` sin fallas
 - [ ] Backend desplegado y `Invoke-RestMethod .../health` → `Healthy`
 - [ ] Static Web App del panel en `eastus2`, con `staticwebapp.config.json` y CORS actualizado
 - [ ] CLI de ML apuntando a `spencerML`
@@ -669,7 +939,7 @@ La latencia de Aguascalientes a Canada Central ronda los 60–100 ms: no afecta 
 
 ---
 
-## 12. Equivalencias PowerShell ↔ bash ↔ fish
+## 14. Equivalencias PowerShell ↔ bash ↔ fish
 
 Para quien del equipo use Linux o macOS:
 
@@ -701,3 +971,9 @@ Todo lo demás (`az ...`, `dotnet ...`, `npm ...`) se escribe igual en las tres.
 - [Azure CLI: diferencias de comillas entre shells](https://learn.microsoft.com/cli/azure/use-azure-cli-successfully-quoting)
 - [SAS de delegación de usuario](https://learn.microsoft.com/azure/storage/blobs/storage-blob-user-delegation-sas-create-dotnet)
 - [Azure Static Web Apps — configuración](https://learn.microsoft.com/azure/static-web-apps/configuration)
+- [Azure Communication Services — correo](https://learn.microsoft.com/azure/communication-services/concepts/email/email-overview)
+- [Dominio administrado por Azure para correo](https://learn.microsoft.com/azure/communication-services/quickstarts/email/add-azure-managed-domains)
+- [Azure Maps — cuenta Gen2](https://learn.microsoft.com/azure/azure-maps/how-to-manage-account-keys) y [precios](https://azure.microsoft.com/pricing/details/azure-maps/)
+- [Service Bus — colas desde la CLI](https://learn.microsoft.com/azure/service-bus-messaging/service-bus-quickstart-cli)
+- [Azure OpenAI — crear recurso y deployment](https://learn.microsoft.com/azure/ai-services/openai/how-to/create-resource)
+- [Roles integrados de Azure](https://learn.microsoft.com/azure/role-based-access-control/built-in-roles)

@@ -2,7 +2,11 @@
 #   .\verificar.ps1
 #   .\verificar.ps1 -Correo 'up230580@alumnos.upa.edu.mx' -Password 'tu-clave'   # además prueba el login de administrador
 param([string] $Correo, [string] $Password)
-. "$PSScriptRoot\variables.ps1"
+# Es un revisor: cada chequeo reporta [OK]/[FALLA] por su cuenta. Con 'Stop' (heredado de aprovisionar.ps1),
+# un simple WARNING de az en stderr ("communication email is in preview") detendría todo el script.
+$ErrorActionPreference = 'Continue'
+$env:AZURE_CORE_ONLY_SHOW_ERRORS = 'true'   # sin avisos de "preview" de la CLI
+. "$PSScriptRoot\cargar-variables.ps1"
 $url = "https://$API.azurewebsites.net"
 $fallas = 0
 
@@ -32,7 +36,7 @@ Write-Check 'Always On (tareas nocturnas)' ($cfg.on -eq $true)
 Write-Check 'Health check en /health' ($cfg.hc -eq '/health') "$($cfg.hc)"
 
 # 3. Blob Storage: contenedores y permiso de la identidad administrada
-foreach ($c in 'fotos-dudosas', 'ota') {
+foreach ($c in 'fotos-dudosas', 'ota', 'identificaciones') {
     $existe = az storage container exists --account-name $ST -n $c --auth-mode login --query exists -o tsv
     Write-Check "Contenedor $c" ($existe -eq 'true')
 }
@@ -53,7 +57,7 @@ if ($swaHost) {
     } catch { $okCors = $false }
     Write-Check 'CORS permite al panel llamar a la API' $okCors
 } else {
-    Write-Check 'Static Web App del panel' $false "no existe '$SWA' (sección 7)"
+    Write-Check 'Static Web App del panel' $false "no existe '$SWA' (sección 9)"
 }
 
 # 5. Login de administrador (opcional)
@@ -72,6 +76,40 @@ git check-ignore -q variables.ps1; Write-Check 'variables.ps1 ignorado por Git' 
 $ejemplo = Get-Content .\variables.example.ps1 -Raw
 Write-Check 'variables.example.ps1 sin la contraseña real' (-not $ejemplo.Contains($PG_PASS)) 'tiene la contraseña real: cámbiala por un texto de ejemplo'
 Pop-Location
+
+# 7. Servicios de la sección 5: correo, mapas, cola de alertas e identificación por foto.
+#    Se comparan nombres y endpoints; nunca se imprime el valor de una llave ni de una contraseña.
+$valores = @{}
+$lista = az webapp config appsettings list -g $RG -n $API --query '[].{n:name, v:value}' -o json | ConvertFrom-Json
+foreach ($s in $lista) { $valores[$s.n] = $s.v }
+
+$acsHost = az communication show -g $RG -n $ACS --query hostName -o tsv 2>$null
+$remitente = az communication email domain show -g $RG --email-service-name $ACS_EMAIL `
+  -n $ACS_DOMINIO --query fromSenderDomain -o tsv 2>$null
+Write-Check 'Communication Services con Email__Endpoint' ([bool]$acsHost -and [bool]$valores['Email__Endpoint'])
+Write-Check 'Dominio administrado por Azure con Email__Remitente' ([bool]$remitente -and ($valores['Email__Remitente'] -eq "DoNotReply@$remitente"))
+$acsId = az communication show -g $RG -n $ACS --query id -o tsv 2>$null
+$rolCorreo = if ($principal -and $acsId) { az role assignment list --assignee $principal --scope $acsId --query '[].roleDefinitionName' -o tsv } else { @() }
+Write-Check 'Communication and Email Service Owner para la identidad de la API (enviar correo)' ($rolCorreo -contains 'Communication and Email Service Owner')
+
+$mapsId = az maps account show -g $RG -n $MAPS --query id -o tsv 2>$null
+Write-Check "Azure Maps $MAPS (Gen2) con AzureMaps__ClientId" ([bool]$mapsId -and [bool]$valores['AzureMaps__ClientId'])
+$rolMapas = if ($principal -and $mapsId) { az role assignment list --assignee $principal --scope $mapsId --query '[].roleDefinitionName' -o tsv } else { @() }
+Write-Check 'Azure Maps Data Reader para la identidad de la API' ($rolMapas -contains 'Azure Maps Data Reader')
+
+$sbId = az servicebus namespace show -g $RG -n $SB --query id -o tsv 2>$null
+$colaReintentos = az servicebus queue show -g $RG --namespace-name $SB -n $SB_COLA --query maxDeliveryCount -o tsv 2>$null
+Write-Check "Service Bus con la cola $SB_COLA (10 reintentos)" ($colaReintentos -eq '10')
+Write-Check 'Service Bus en los app settings (namespace y cola)' (($valores['ServiceBus__FullyQualifiedNamespace'] -eq "$SB.servicebus.windows.net") -and ($valores['ServiceBus__Cola'] -eq $SB_COLA))
+$rolBus = if ($principal -and $sbId) { az role assignment list --assignee $principal --scope $sbId --query '[].roleDefinitionName' -o tsv } else { @() }
+Write-Check 'Service Bus Data Sender y Receiver para la identidad de la API' (($rolBus -contains 'Azure Service Bus Data Sender') -and ($rolBus -contains 'Azure Service Bus Data Receiver'))
+
+$aoaiId = az cognitiveservices account show -g $RG -n $AOAI --query id -o tsv 2>$null
+$deployment = az cognitiveservices account deployment show -g $RG -n $AOAI --deployment-name $AOAI_MODELO --query name -o tsv 2>$null
+Write-Check "Azure OpenAI con el deployment $AOAI_MODELO" ($deployment -eq $AOAI_MODELO)
+Write-Check 'Azure OpenAI en los app settings (endpoint y deployment)' ([bool]$valores['AzureOpenAI__Endpoint'] -and ($valores['AzureOpenAI__Deployment'] -eq $AOAI_MODELO))
+$rolIa = if ($principal -and $aoaiId) { az role assignment list --assignee $principal --scope $aoaiId --query '[].roleDefinitionName' -o tsv } else { @() }
+Write-Check 'Cognitive Services OpenAI User para la identidad de la API' ($rolIa -contains 'Cognitive Services OpenAI User')
 
 Write-Host ''
 if ($fallas -eq 0) { Write-Host 'Todo bien.' -ForegroundColor Green } else { Write-Host "$fallas revisiones fallaron." -ForegroundColor Red }

@@ -3,3 +3,9 @@
 ################################################################################
 
 /.vs
+
+# Llave privada del Admin SDK de Firebase: nunca va en Git
+*firebase-adminsdk*.json
+
+# Compilados de PlatformIO
+.pio/

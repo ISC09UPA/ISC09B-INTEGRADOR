@@ -1,2 +1,5 @@
 # Lleva la contraseña de PostgreSQL: nunca va en Git
 variables.ps1
+
+# Registros de aprovisionar.ps1
+logs/
