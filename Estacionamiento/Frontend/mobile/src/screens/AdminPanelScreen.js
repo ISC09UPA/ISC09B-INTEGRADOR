@@ -1,9 +1,10 @@
+import { useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Cargando, ErrorCarga } from '../components/EstadoCarga';
 import { estadisticas, alertas, EVENTOS } from '../api';
 import { useCarga } from '../hooks/useCarga';
-import { hora, duracion, cajonCorto, TITULOS_ALERTA } from '../utils/formato';
+import { hora, duracion, cajonCorto, ultimosDias, TITULOS_ALERTA } from '../utils/formato';
 import { colors, radius } from '../theme';
 
 const CHART_HEIGHT = 100;
@@ -14,8 +15,18 @@ const ULTIMA_HORA = 21;
 
 /** onSeeAlert: abre la lista de alertas. */
 export default function AdminPanelScreen({ onLogout, onSeeAlert }) {
-  const panel = useCarga(() => estadisticas.panel(), [], { enVivo: [EVENTOS.cajon, EVENTOS.acceso, EVENTOS.alerta] });
-  const horas = useCarga(() => estadisticas.ocupacionPorHora(), [], { enVivo: [EVENTOS.cajon, EVENTOS.acceso] });
+  // Día que se consulta en "Entradas" y "Ocupación por hora". fecha null = hoy.
+  const dias = useMemo(() => ultimosDias(7), []);
+  const [dia, setDia] = useState(dias[0]);
+  const [eligiendoDia, setEligiendoDia] = useState(false);
+  const esHoy = dia.fecha === null;
+
+  const panel = useCarga(() => estadisticas.panel(dia.fecha), [dia.fecha], {
+    enVivo: [EVENTOS.cajon, EVENTOS.acceso, EVENTOS.alerta],
+  });
+  const horas = useCarga(() => estadisticas.ocupacionPorHora(dia.fecha), [dia.fecha], {
+    enVivo: [EVENTOS.cajon, EVENTOS.acceso],
+  });
   const uso = useCarga(() => estadisticas.usoPorCajon(), [], { enVivo: [EVENTOS.acceso] });
   const pendientes = useCarga(() => alertas.listar(true), [], { enVivo: [EVENTOS.alerta] });
 
@@ -28,15 +39,36 @@ export default function AdminPanelScreen({ onLogout, onSeeAlert }) {
           <Text style={styles.title}>Panel</Text>
         </View>
         <View style={styles.headerActions}>
-          <View style={styles.rangeBtn}>
-            <Text style={styles.rangeText}>Hoy</Text>
-            <Ionicons name="caret-down" size={12} color={colors.ink} />
-          </View>
+          <Pressable style={styles.rangeBtn} onPress={() => setEligiendoDia((v) => !v)}>
+            <Text style={styles.rangeText}>{dia.etiqueta}</Text>
+            <Ionicons name={eligiendoDia ? 'caret-up' : 'caret-down'} size={12} color={colors.ink} />
+          </Pressable>
           <Pressable style={styles.iconBtn} onPress={onLogout}>
             <Ionicons name="log-out-outline" size={18} color={colors.red} />
           </Pressable>
         </View>
       </View>
+
+      {/* Días para elegir (los últimos 7) */}
+      {eligiendoDia && (
+        <View style={styles.dias}>
+          {dias.map((d) => {
+            const activo = d.etiqueta === dia.etiqueta;
+            return (
+              <Pressable
+                key={d.etiqueta}
+                style={[styles.diaChip, activo && styles.diaChipActivo]}
+                onPress={() => {
+                  setDia(d);
+                  setEligiendoDia(false);
+                }}
+              >
+                <Text style={[styles.diaTexto, activo && styles.diaTextoActivo]}>{d.etiqueta}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
 
       {/* Alertas pendientes */}
       <TarjetaAlertas lista={pendientes.datos} onVer={onSeeAlert} />
@@ -55,7 +87,7 @@ export default function AdminPanelScreen({ onLogout, onSeeAlert }) {
               value={`${panel.datos.ocupados} / ${panel.datos.total}`}
             />
             <StatCard
-              label="Entradas hoy"
+              label={esHoy ? 'Entradas hoy' : `Entradas · ${dia.etiqueta}`}
               value={panel.datos.entradasHoy}
               sub={
                 panel.datos.entradasNegadasHoy > 0
@@ -75,7 +107,7 @@ export default function AdminPanelScreen({ onLogout, onSeeAlert }) {
       )}
 
       {/* Ocupación por hora: [{ hora, cajonesOcupados, entradas }] */}
-      {horas.datos && <GraficaHoras datos={horas.datos} />}
+      {horas.datos && <GraficaHoras datos={horas.datos} dia={dia.etiqueta.toLowerCase()} />}
 
       {/* Uso por cajón: [{ cajon, usos }] */}
       {uso.datos && <UsoPorCajon datos={uso.datos} />}
@@ -83,7 +115,8 @@ export default function AdminPanelScreen({ onLogout, onSeeAlert }) {
   );
 }
 
-function GraficaHoras({ datos }) {
+/** dia: texto del día elegido ("hoy", "ayer", "lun 7 dic"). */
+function GraficaHoras({ datos, dia }) {
   const visibles = datos.filter((h) => h.hora >= PRIMERA_HORA && h.hora <= ULTIMA_HORA);
   const maximo = Math.max(1, ...visibles.map((h) => h.cajonesOcupados));
 
@@ -91,7 +124,7 @@ function GraficaHoras({ datos }) {
     <View style={styles.card}>
       <View style={styles.rowBetween}>
         <Text style={styles.cardTitle}>Ocupación por hora</Text>
-        <Text style={styles.source}>Cajones ocupados · hoy</Text>
+        <Text style={styles.source}>Cajones ocupados · {dia}</Text>
       </View>
       <View style={styles.chart}>
         {visibles.map((h) => {
@@ -204,6 +237,18 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   rangeText: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  dias: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' },
+  diaChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  diaChipActivo: { backgroundColor: colors.ink, borderColor: colors.ink },
+  diaTexto: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  diaTextoActivo: { color: colors.surface },
   iconBtn: {
     width: 38,
     height: 38,

@@ -26,6 +26,22 @@ export function fechaLarga(iso) {
   return `${DIAS_LARGOS[d.getDay()]} ${d.getDate()} ${MESES[d.getMonth()]}`;
 }
 
+/**
+ * Los últimos `cuantos` días para elegir en el panel, del más reciente al más viejo:
+ * [{ fecha: null, etiqueta: "Hoy" }, { fecha: "2026-12-08", etiqueta: "Ayer" }, { fecha: "2026-12-07", etiqueta: "Lun 7 dic" }, ...]
+ * fecha null = hoy (el back usa su propio "hoy").
+ */
+export function ultimosDias(cuantos = 7) {
+  const hoy = new Date();
+  return Array.from({ length: cuantos }, (_, i) => {
+    const d = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - i);
+    const fecha = `${d.getFullYear()}-${dosDigitos(d.getMonth() + 1)}-${dosDigitos(d.getDate())}`;
+    const etiqueta =
+      i === 0 ? 'Hoy' : i === 1 ? 'Ayer' : `${DIAS_LARGOS[d.getDay()].slice(0, 3)} ${d.getDate()} ${MESES[d.getMonth()]}`;
+    return { fecha: i === 0 ? null : fecha, etiqueta };
+  });
+}
+
 /** 78 → "1 h 18 min"; 45 → "45 min" */
 export function duracion(minutos) {
   if (minutos === null || minutos === undefined) return '';
