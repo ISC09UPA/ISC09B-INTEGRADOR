@@ -28,7 +28,13 @@ type Query = Record<string, string | number | boolean | null | undefined>;
 
 interface Opciones {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  /** Cuerpo JSON; se serializa con JSON.stringify. */
   body?: unknown;
+  /**
+   * Cuerpo multipart (subidas de archivos). Se pide de nuevo en cada intento para que la
+   * petición se pueda repetir tras renovar el token; fetch agrega el Content-Type con el boundary.
+   */
+  formData?: () => FormData;
   query?: Query;
   /** false para login, registro y refresh. */
   auth?: boolean;
@@ -112,17 +118,18 @@ export async function obtenerAccessToken(): Promise<string> {
 }
 
 export async function request<T>(ruta: string, opciones: Opciones = {}): Promise<T> {
-  const { method = 'GET', body, query, auth = true, signal } = opciones;
+  const { method = 'GET', body, formData, query, auth = true, signal } = opciones;
 
   const enviar = async (token: string | null) => {
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const multipart = formData?.();
+    if (!multipart && body !== undefined) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = `Bearer ${token}`;
     try {
       return await fetch(construirUrl(ruta, query), {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: multipart ?? (body === undefined ? undefined : JSON.stringify(body)),
         signal,
       });
     } catch (e) {

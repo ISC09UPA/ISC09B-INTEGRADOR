@@ -29,8 +29,9 @@ function Esquina({ posicion }: { posicion: 'ai' | 'ad' | 'bi' | 'bd' }) {
 }
 
 /**
- * Mockup "Camera" (Identificar mascota). Toma o elige una foto y abre el resultado.
- * Las identificaciones previas salen de GET /api/mascotas/{id}/visitas.
+ * Mockup "Camera" (Identificar mascota). Toma o elige una foto y abre el resultado, donde se
+ * analiza con Azure AI (POST /api/identificaciones). Las identificaciones previas del alimentador
+ * salen de GET /api/mascotas/{id}/visitas.
  */
 export default function Camera() {
   const enfocada = useIsFocused();

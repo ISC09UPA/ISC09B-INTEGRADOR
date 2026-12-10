@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -22,9 +22,17 @@ function Navegacion() {
     SplashScreen.hideAsync().catch(() => undefined);
   }, []);
 
+  const autenticado = estado === 'autenticado';
+  const segmentos = useSegments();
+  const router = useRouter();
+
+  useEffect(() => {
+    // Sin sesión, "/" (las pestañas) está protegida y el APK abre en "Unmatched Route": se manda al login.
+    if (listo && !autenticado && segmentos[0] !== '(auth)') router.replace('/login');
+  }, [listo, autenticado, segmentos, router]);
+
   if (!listo) return <Landing />;
 
-  const autenticado = estado === 'autenticado';
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FFFFFF' } }}>
       <Stack.Protected guard={!autenticado}>
@@ -36,6 +44,7 @@ function Navegacion() {
         <Stack.Screen name="resultado" />
         <Stack.Screen name="alertas" />
         <Stack.Screen name="ajustes" />
+        <Stack.Screen name="tiendas" />
         <Stack.Screen name="identificaciones" />
         <Stack.Screen name="mascota/nueva" />
         <Stack.Screen name="mascota/[id]" />

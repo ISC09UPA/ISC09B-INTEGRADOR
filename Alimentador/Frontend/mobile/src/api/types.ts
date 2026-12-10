@@ -47,6 +47,9 @@ export interface AuthResponse {
 export interface PushTokenRequest {
   expoPushToken: string;
 }
+export interface PreferenciasDto {
+  recibirAlertasEmail: boolean;
+}
 
 // --- Alimentadores ---
 export interface EstadoAlimentadorDto {
@@ -227,6 +230,54 @@ export interface ProblemDetails {
   status?: number;
   detail?: string;
   errors?: Record<string, string[]>;
+}
+
+// --- Tiendas cercanas (Azure Maps) ---
+export type CategoriaTienda = 'Super' | 'Mini' | 'Abarrotes';
+
+export interface TiendaDto {
+  id: string;
+  nombre: string;
+  categoria: CategoriaTienda;
+  lat: number;
+  lon: number;
+  direccion: string | null;
+  telefono: string | null;
+  distanciaMetros: number;
+}
+
+/**
+ * Credencial para autenticar el Azure Maps Web SDK dentro del WebView.
+ * "clave" es la SubscriptionKey (desarrollo) y "aad" un token de Entra ID con su clientId.
+ */
+export interface CredencialMapaDto {
+  tipo: 'aad' | 'clave';
+  valor: string;
+  clientId: string | null;
+  expiraEn: IsoDateTime | null;
+}
+
+// --- Identificación de mascota por foto (Azure AI) ---
+export type EspecieIdentificada = 'Perro' | 'Gato' | 'Otro';
+export type TamanoMascota = 'Pequeño' | 'Mediano' | 'Grande';
+
+/**
+ * Respuesta de POST /api/identificaciones (multipart, campo "foto").
+ * Con esMascota en false la foto no tenía perro ni gato: raza y tamano van en null y los textos vacíos.
+ */
+export interface IdentificacionDto {
+  esMascota: boolean;
+  especie: EspecieIdentificada;
+  raza: string | null;
+  /** 0..1 */
+  confianza: number;
+  tamano: TamanoMascota | null;
+  alimentacion: string | null;
+  habitat: string | null;
+  temperamento: string | null;
+  cuidados: string[];
+  /** URL SAS de lectura (15 min) de la foto guardada en Blob. */
+  fotoUrl: string | null;
 }
 
 // --- Eventos de SignalR ---

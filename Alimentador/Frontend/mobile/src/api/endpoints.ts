@@ -9,21 +9,27 @@ import type {
   ComandoDto,
   ConsumoDiarioDto,
   CrearAlimentadorRequest,
+  CredencialMapaDto,
   DispensarRequest,
   GatewayClaveResponse,
   GatewayDto,
   GuardarHorarioRequest,
   GuardarMascotaRequest,
   HorarioDto,
+  IdentificacionDto,
   IsoDate,
   IsoDateTime,
   LoginRequest,
   MascotaDto,
   MiembroDto,
+  PreferenciasDto,
   RegistroRequest,
   RolAlimentador,
+  TiendaDto,
   VisitaDto,
 } from './types';
+
+import { reducirFoto } from '@/utils/imagen';
 
 export const authApi = {
   registro: (datos: RegistroRequest) =>
@@ -36,6 +42,10 @@ export const authApi = {
     request<void>('/api/auth/logout', { method: 'POST', body: { refreshToken }, auth: false }),
   pushToken: (expoPushToken: string) =>
     request<void>('/api/auth/push-token', { method: 'PUT', body: { expoPushToken } }),
+  preferencias: () => request<PreferenciasDto>('/api/auth/preferencias'),
+  /** 204 No Content. */
+  guardarPreferencias: (datos: PreferenciasDto) =>
+    request<void>('/api/auth/preferencias', { method: 'PUT', body: datos }),
 };
 
 export const gatewaysApi = {
@@ -104,4 +114,40 @@ export const alertasApi = {
 
 export const otaApi = {
   artefactos: () => request<ArtefactoOtaDto[]>('/api/ota/artefactos'),
+};
+
+export const tiendasApi = {
+  /** Radio en metros (500..10000, el backend usa 3000 por defecto). */
+  cercanas: (lat: number, lon: number, radio?: number) =>
+    request<TiendaDto[]>('/api/tiendas/cercanas', { query: { lat, lon, radio } }),
+  credencialMapa: () => request<CredencialMapaDto>('/api/tiendas/credencial-mapa'),
+};
+
+/** Nombre y tipo de archivo para la foto; PNG cuando la extensión lo dice. */
+function archivoDeFoto(uri: string): { name: string; type: string } {
+  const ruta = uri.split('?')[0].split('#')[0];
+  return /\.png$/i.test(ruta)
+    ? { name: 'foto.png', type: 'image/png' }
+    : { name: 'foto.jpg', type: 'image/jpeg' };
+}
+
+export const identificacionesApi = {
+  /**
+   * POST /api/identificaciones con la foto en el campo "foto" (máx 5 MB).
+   * La reduce antes de subirla y arma el FormData en cada intento, porque el cliente
+   * repite la petición cuando el token expira. 503 si Azure OpenAI no está disponible.
+   */
+  identificar: async (uri: string) => {
+    const reducida = await reducirFoto(uri);
+    return request<IdentificacionDto>('/api/identificaciones', {
+      method: 'POST',
+      formData: () => {
+        const { name, type } = archivoDeFoto(reducida);
+        const datos = new FormData();
+        // En React Native el archivo se adjunta con { uri, name, type }.
+        datos.append('foto', { uri: reducida, name, type } as unknown as Blob);
+        return datos;
+      },
+    });
+  },
 };

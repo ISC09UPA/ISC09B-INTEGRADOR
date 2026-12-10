@@ -1,4 +1,5 @@
 import { Feather } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -85,6 +86,17 @@ export default function AlertsScreen() {
               <Text style={styles.fecha}>
                 {fechaCorta(a.ocurridaEn)} · {horaDeFecha(a.ocurridaEn)}
               </Text>
+              {a.tipo === 'TolvaBaja' ? (
+                <Pressable
+                  onPress={() => router.push('/tiendas')}
+                  accessibilityRole="link"
+                  accessibilityLabel="Buscar tiendas cercanas"
+                  hitSlop={8}
+                  style={styles.tiendas}>
+                  <Feather name="map-pin" size={14} color={colors.greenText} />
+                  <Text style={styles.tiendasTexto}>Buscar tiendas cercanas</Text>
+                </Pressable>
+              ) : null}
             </View>
             {!a.leida ? <View style={styles.punto} /> : null}
           </Pressable>
@@ -113,4 +125,6 @@ const styles = StyleSheet.create({
   mensaje: { fontFamily: fonts.jakartaSemibold, fontSize: 14, color: colors.text },
   fecha: { fontFamily: fonts.jakarta, fontSize: 12, color: colors.muted, marginTop: 2 },
   punto: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.danger },
+  tiendas: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  tiendasTexto: { fontFamily: fonts.jakartaSemibold, fontSize: 13, color: colors.greenText, textDecorationLine: 'underline' },
 });

@@ -12,13 +12,18 @@
     },
     "android": {
       "package": "com.isc09upa.spencer",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#E8DEF8",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "static",
@@ -49,11 +54,28 @@
           "photosPermission": "Spencer usa tus fotos para el perfil de tus mascotas."
         }
       ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Spencer usa tu ubicación para mostrarte tiendas de alimento cercanas."
+        }
+      ],
       "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "41d63ea6-81fc-40ac-af84-0f31b537e244"
+      }
+    },
+    "owner": "verablyat"
   }
 }

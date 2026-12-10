@@ -1,8 +1,8 @@
 import { Feather } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { alimentadoresApi, gatewaysApi } from '@/api/endpoints';
+import { alimentadoresApi, authApi, gatewaysApi } from '@/api/endpoints';
 import type { GatewayClaveResponse, GatewayDto, MiembroDto, RolAlimentador } from '@/api/types';
 import { Boton } from '@/components/Buttons';
 import { CabeceraTitulo } from '@/components/Headers';
@@ -42,11 +42,36 @@ export default function SettingsScreen() {
   const [rolMiembro, setRolMiembro] = useState<RolAlimentador>('Cuidador');
   const [errorMiembro, setErrorMiembro] = useState<string | null>(null);
 
+  const [alertasEmail, setAlertasEmail] = useState(false);
+  const [cargandoPreferencias, setCargandoPreferencias] = useState(true);
+  const [errorPreferencias, setErrorPreferencias] = useState<string | null>(null);
+
   const cargarGateways = useCallback(() => gatewaysApi.listar().then(setGateways).catch(() => undefined), []);
 
   useEffect(() => {
     cargarGateways();
   }, [cargarGateways]);
+
+  useEffect(() => {
+    authApi
+      .preferencias()
+      .then((p) => setAlertasEmail(p.recibirAlertasEmail))
+      .catch((e) => setErrorPreferencias((e as Error).message))
+      .finally(() => setCargandoPreferencias(false));
+  }, []);
+
+  /** Actualización optimista: si el PUT falla se revierte y se avisa. */
+  const cambiarAlertasEmail = async (valor: boolean) => {
+    const anterior = alertasEmail;
+    setAlertasEmail(valor);
+    setErrorPreferencias(null);
+    try {
+      await authApi.guardarPreferencias({ recibirAlertasEmail: valor });
+    } catch (e) {
+      setAlertasEmail(anterior);
+      setErrorPreferencias((e as Error).message);
+    }
+  };
 
   useEffect(() => {
     if (!alimentador) return;
@@ -134,6 +159,33 @@ export default function SettingsScreen() {
             <Feather name="log-out" size={18} color={colors.danger} />
             <Text style={styles.salirTexto}>Cerrar sesión</Text>
           </Pressable>
+        </View>
+      </View>
+
+      <View style={styles.bloque}>
+        <Text style={styles.etiqueta}>Notificaciones</Text>
+        <View style={styles.tarjeta}>
+          <View style={styles.filaAjuste}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.filaTitulo}>Recibir alertas importantes por correo</Text>
+              <Text style={styles.filaSub}>
+                Te avisaremos por correo si tu mascota no come, el dispensador se atasca, queda poco alimento o se pierde la
+                conexión.
+              </Text>
+            </View>
+            <Switch
+              value={alertasEmail}
+              onValueChange={cambiarAlertasEmail}
+              disabled={cargandoPreferencias}
+              accessibilityRole="switch"
+              accessibilityLabel="Recibir alertas importantes por correo"
+              accessibilityState={{ checked: alertasEmail, disabled: cargandoPreferencias }}
+              trackColor={{ false: colors.border, true: colors.green }}
+              thumbColor={colors.white}
+              ios_backgroundColor={colors.border}
+            />
+          </View>
+          <TextoError mensaje={errorPreferencias} />
         </View>
       </View>
 
@@ -257,6 +309,7 @@ const styles = StyleSheet.create({
   },
   filaTitulo: { fontFamily: fonts.jakartaSemibold, fontSize: 15, color: colors.text },
   filaSub: { fontFamily: fonts.jakarta, fontSize: 12, color: colors.muted, marginTop: 1 },
+  filaAjuste: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 44 },
   agregar: {
     flexDirection: 'row',
     alignItems: 'center',

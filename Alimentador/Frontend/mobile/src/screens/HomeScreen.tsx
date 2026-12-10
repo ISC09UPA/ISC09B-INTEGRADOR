@@ -238,6 +238,21 @@ export default function HomeScreen() {
         </>
       ) : null}
 
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Comprar alimento cerca"
+        onPress={() => router.push('/tiendas')}
+        style={({ pressed }) => [styles.tiendas, pressed && { opacity: 0.7 }]}>
+        <View style={styles.tiendasIcono}>
+          <Feather name="shopping-bag" size={19} color={colors.greenText} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.tiendasTitulo}>Comprar alimento cerca</Text>
+          <Text style={styles.tiendasSub}>Tiendas de alimento a tu alrededor</Text>
+        </View>
+        <Feather name="chevron-right" size={26} color={colors.homeAvatar} />
+      </Pressable>
+
       <SelectorMascota visible={selector} onCerrar={() => setSelector(false)} />
     </Screen>
   );
@@ -289,6 +304,30 @@ const styles = StyleSheet.create({
   },
   alimentarTitulo: { fontFamily: fonts.semibold, fontSize: 20, color: colors.black, lineHeight: 24 },
   alimentarSub: { fontFamily: fonts.medium, fontSize: 10, color: colors.black },
+
+  tiendas: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 64,
+    backgroundColor: colors.white,
+    borderRadius: 23,
+    borderWidth: 1,
+    borderColor: '#EEEEEE',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginHorizontal: 4,
+  },
+  tiendasIcono: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.greenSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tiendasTitulo: { fontFamily: fonts.jakartaBold, fontSize: 15, color: colors.greenText, letterSpacing: -0.2 },
+  tiendasSub: { fontFamily: fonts.jakarta, fontSize: 12, color: colors.muted, marginTop: 1 },
 
   tarjetaBlanca: {
     backgroundColor: colors.white,
