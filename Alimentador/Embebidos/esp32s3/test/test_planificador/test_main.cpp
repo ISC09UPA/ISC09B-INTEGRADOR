@@ -3,6 +3,20 @@
 #include <time.h>
 #include <unity.h>
 
+
+#ifdef _WIN32
+#include <stdlib.h>
+static int setenv(const char* name, const char* value, int) {
+  return _putenv_s(name, value);
+}
+static struct tm* localtime_r(const time_t* tp, struct tm* out) {
+  struct tm* tmp = localtime(tp);
+  if (!tmp) return nullptr;
+  *out = *tmp;
+  return out;
+}
+#endif
+
 #include "logica/planificador.h"
 
 using namespace logica;

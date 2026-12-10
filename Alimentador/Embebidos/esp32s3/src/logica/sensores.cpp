@@ -1,5 +1,6 @@
 #include "logica/sensores.h"
 
+#include <cmath>
 #include <ctype.h>
 #include <math.h>
 #include <string.h>
@@ -20,7 +21,7 @@ int valorHex(char c) {
 }  // namespace
 
 double porcentajeTolva(double distanciaCm, double distanciaVaciaCm, double distanciaLlenaCm) {
-  if (isnan(distanciaCm) || distanciaCm < 0) return NAN;
+  if (std::isnan(distanciaCm) || distanciaCm < 0) return NAN;
   double rango = distanciaVaciaCm - distanciaLlenaCm;
   if (!(rango > 0)) return NAN;
   double pct = (distanciaVaciaCm - distanciaCm) / rango * 100.0;
@@ -32,7 +33,7 @@ double porcentajeTolva(double distanciaCm, double distanciaVaciaCm, double dista
 double mediana(double* valores, size_t n) {
   size_t validos = 0;
   for (size_t i = 0; i < n; i++) {
-    if (!isnan(valores[i])) valores[validos++] = valores[i];
+    if (!std::isnan(valores[i])) valores[validos++] = valores[i];
   }
   if (validos == 0) return NAN;
   std::sort(valores, valores + validos);
@@ -48,7 +49,7 @@ double distanciaDesdeEcoUs(uint32_t ecoUs) {
 }
 
 bool AlarmaNivel::actualizar(double porcentaje) {
-  if (isnan(porcentaje)) return false;
+  if (std::isnan(porcentaje)) return false;
   if (!baja_ && porcentaje < umbralBajo_) {
     baja_ = true;
     return true;
@@ -58,8 +59,8 @@ bool AlarmaNivel::actualizar(double porcentaje) {
 }
 
 bool cambioRelevante(double anterior, double actual, double umbral) {
-  if (isnan(anterior) != isnan(actual)) return true;
-  if (isnan(actual)) return false;
+  if (std::isnan(anterior) != std::isnan(actual)) return true;
+  if (std::isnan(actual)) return false;
   return fabs(actual - anterior) >= umbral;
 }
 
