@@ -11,6 +11,8 @@ public interface IAuthService
     Task LogoutAsync(RefreshRequest request, CancellationToken ct = default);
     Task GuardarPushTokenAsync(PushTokenRequest request, CancellationToken ct = default);
     Task<YoDto> ObtenerYoAsync(CancellationToken ct = default);
+    Task<PreferenciasDto> ObtenerPreferenciasAsync(CancellationToken ct = default);
+    Task ActualizarPreferenciasAsync(ActualizarPreferenciasRequest request, CancellationToken ct = default);
 }
 
 /// <summary>Verifica el rol del usuario actual en un alimentador (RF-19).</summary>
@@ -73,8 +75,22 @@ public interface IAlertaService
 {
     Task<IReadOnlyList<AlertaDto>> ListarAsync(int alimentadorId, bool soloNoLeidas, CancellationToken ct = default);
     Task MarcarLeidaAsync(int id, CancellationToken ct = default);
-    /// <summary>Crea la alerta, la manda por SignalR y por push. Uso interno (dispositivo y tareas).</summary>
+    /// <summary>
+    /// Crea la alerta, la manda por SignalR y la publica en la cola para el push y el correo.
+    /// Uso interno (dispositivo y tareas).
+    /// </summary>
     Task CrearAsync(int alimentadorId, int? mascotaId, TipoAlerta tipo, string mensaje, DateTimeOffset ocurridaEn, CancellationToken ct = default);
+}
+
+/// <summary>Identificación de la mascota por foto (Azure AI). Solo usuarios con sesión.</summary>
+public interface IIdentificacionService
+{
+    /// <summary>
+    /// Valida el tipo y el tamaño de la foto, la guarda en Blob Storage y devuelve la identificación con su
+    /// URL de lectura.
+    /// </summary>
+    Task<IdentificacionDto> IdentificarAsync(
+        Stream foto, string tipoContenido, long tamano, CancellationToken ct = default);
 }
 
 public interface IComandoService

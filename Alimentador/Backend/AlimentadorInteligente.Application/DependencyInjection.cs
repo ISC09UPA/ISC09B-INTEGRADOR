@@ -1,3 +1,4 @@
+using AlimentadorInteligente.Application.Abstractions;
 using AlimentadorInteligente.Application.Interfaces;
 using AlimentadorInteligente.Application.Services;
 using System.Globalization;
@@ -21,7 +22,9 @@ public static class DependencyInjection
         services.AddScoped<IHorarioService, HorarioService>();
         services.AddScoped<IHistorialService, HistorialService>();
         services.AddScoped<IAlertaService, AlertaService>();
+        services.AddScoped<IDespachadorAlertas, DespachadorAlertas>();
         services.AddScoped<IComandoService, ComandoService>();
+        services.AddScoped<IIdentificacionService, IdentificacionService>();
         services.AddScoped<IOtaService, OtaService>();
         services.AddScoped<IDispositivoService, DispositivoService>();
         services.AddScoped<IMonitoreoService, MonitoreoService>();

@@ -12,6 +12,8 @@ public class Usuario : EntidadBase
     public bool EsAdministrador { get; set; }
     /// <summary>Una cuenta desactivada no puede iniciar sesión ni renovar tokens.</summary>
     public bool Activo { get; set; } = true;
+    /// <summary>Además del push, recibe por correo las alertas de los tipos importantes.</summary>
+    public bool RecibirAlertasEmail { get; set; } = true;
     /// <summary>Último inicio de sesión o renovación de tokens.</summary>
     public DateTimeOffset? UltimoAcceso { get; set; }
 

@@ -19,6 +19,7 @@ public class ManejadorErrores(IProblemDetailsService problemDetails, ILogger<Man
             ProhibidoException => (StatusCodes.Status403Forbidden, "Acceso denegado"),
             NoEncontradoException => (StatusCodes.Status404NotFound, "No encontrado"),
             ConflictoException or DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "Conflicto"),
+            ServicioNoDisponibleException => (StatusCodes.Status503ServiceUnavailable, "Servicio no disponible"),
             _ => (StatusCodes.Status500InternalServerError, "Error interno")
         };
 

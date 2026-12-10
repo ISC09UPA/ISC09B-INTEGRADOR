@@ -83,6 +83,9 @@ namespace AlimentadorInteligente.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<DateTimeOffset?>("NotificadaEn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("OcurridaEn")
                         .HasColumnType("timestamp with time zone");
 
@@ -604,6 +607,9 @@ namespace AlimentadorInteligente.Infrastructure.Persistence.Migrations
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<bool>("RecibirAlertasEmail")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTimeOffset?>("UltimoAcceso")
                         .HasColumnType("timestamp with time zone");

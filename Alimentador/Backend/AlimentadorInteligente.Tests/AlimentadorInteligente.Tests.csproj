@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\AlimentadorInteligente.API\AlimentadorInteligente.API.csproj" />
     <ProjectReference Include="..\AlimentadorInteligente.Application\AlimentadorInteligente.Application.csproj" />
     <ProjectReference Include="..\AlimentadorInteligente.Infrastructure\AlimentadorInteligente.Infrastructure.csproj" />
   </ItemGroup>

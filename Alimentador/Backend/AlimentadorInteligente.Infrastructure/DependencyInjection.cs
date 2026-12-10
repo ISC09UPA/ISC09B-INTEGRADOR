@@ -1,12 +1,16 @@
 using AlimentadorInteligente.Application;
 using AlimentadorInteligente.Application.Abstractions;
 using AlimentadorInteligente.Infrastructure.BackgroundJobs;
+using AlimentadorInteligente.Infrastructure.IA;
+using AlimentadorInteligente.Infrastructure.Mapas;
+using AlimentadorInteligente.Infrastructure.Mensajeria;
 using AlimentadorInteligente.Infrastructure.Notifications;
 using AlimentadorInteligente.Infrastructure.Options;
 using AlimentadorInteligente.Infrastructure.Persistence;
 using AlimentadorInteligente.Infrastructure.Security;
 using AlimentadorInteligente.Infrastructure.Storage;
 using Azure.Identity;
+using Azure.Messaging.ServiceBus;
 using Azure.Storage.Blobs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -40,6 +44,46 @@ public static class DependencyInjection
         services.AddSingleton<IAlmacenamientoArchivos, BlobStorageService>();
 
         services.AddHttpClient<IPushService, ExpoPushService>();
+
+        // Una sola instancia del correo: AzureEmailService envía y AlertaService decide con los tipos
+        // importantes a través de su clase base NotificacionEmailOpciones
+        var email = config.GetSection(EmailOptions.Seccion).Get<EmailOptions>() ?? new EmailOptions();
+        services.AddSingleton(email);
+        services.AddSingleton<NotificacionEmailOpciones>(email);
+        services.AddSingleton<IEmailService, AzureEmailService>();
+
+        // Azure Maps: la búsqueda de POIs por categoría solo existe en la Search API v1, así que queda
+        // aislada detrás de estas interfaces para poder reemplazarla
+        services.Configure<AzureMapsOptions>(config.GetSection(AzureMapsOptions.Seccion));
+        services.AddMemoryCache();
+        services.AddHttpClient<IBuscadorTiendas, AzureMapsService>();
+        services.AddHttpClient<ICredencialMapa, AzureMapsService>();
+
+        // Azure OpenAI con visión: sin Endpoint y Deployment el endpoint de identificaciones responde 503
+        services.Configure<AzureOpenAIOptions>(config.GetSection(AzureOpenAIOptions.Seccion));
+        services.AddSingleton<IIdentificadorMascotas, AzureOpenAIIdentificador>();
+
+        // Cola de alertas (Azure Service Bus). Sin configuración se despacha en el mismo proceso, así
+        // desarrollo y pruebas siguen funcionando sin el recurso
+        services.Configure<ServiceBusOptions>(config.GetSection(ServiceBusOptions.Seccion));
+        var bus = config.GetSection(ServiceBusOptions.Seccion).Get<ServiceBusOptions>() ?? new ServiceBusOptions();
+        var cola = string.IsNullOrWhiteSpace(bus.Cola) ? "alertas" : bus.Cola;
+        services.AddSingleton<ColaAlertasEnProceso>();
+        if (!string.IsNullOrWhiteSpace(bus.ConnectionString) || !string.IsNullOrWhiteSpace(bus.FullyQualifiedNamespace))
+        {
+            services.AddSingleton(_ =>
+                !string.IsNullOrWhiteSpace(bus.ConnectionString) ? new ServiceBusClient(bus.ConnectionString)
+                : new ServiceBusClient(bus.FullyQualifiedNamespace, new DefaultAzureCredential()));
+            services.AddSingleton(sp => sp.GetRequiredService<ServiceBusClient>().CreateSender(cola));
+            services.AddSingleton(sp => sp.GetRequiredService<ServiceBusClient>().CreateProcessor(cola,
+                new ServiceBusProcessorOptions { AutoCompleteMessages = false, MaxConcurrentCalls = 4 }));
+            services.AddSingleton<IColaAlertas, ColaAlertasServiceBus>();
+            services.AddHostedService<ProcesadorAlertasJob>();
+        }
+        else
+        {
+            services.AddSingleton<IColaAlertas>(sp => sp.GetRequiredService<ColaAlertasEnProceso>());
+        }
 
         services.AddHostedService<MonitorConexionJob>();
         services.AddHostedService<DeteccionAnomaliasJob>();

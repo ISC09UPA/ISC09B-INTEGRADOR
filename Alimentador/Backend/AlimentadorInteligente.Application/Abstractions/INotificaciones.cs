@@ -17,6 +17,12 @@ public interface IPushService
     Task EnviarAsync(IEnumerable<string> expoTokens, string titulo, string cuerpo, CancellationToken ct = default);
 }
 
+/// <summary>Correo electrónico (Azure Communication Services), para los tipos de alerta importantes.</summary>
+public interface IEmailService
+{
+    Task EnviarAsync(string destinatario, string asunto, string html, string textoPlano, CancellationToken ct = default);
+}
+
 /// <summary>Azure Blob Storage: fotos dudosas, modelos y firmware.</summary>
 public interface IAlmacenamientoArchivos
 {

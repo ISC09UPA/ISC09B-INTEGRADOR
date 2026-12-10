@@ -88,6 +88,21 @@ public class AuthService(
                .FirstOrDefaultAsync(ct)
            ?? throw new NoEncontradoException("Usuario", usuarioActual.Id);
 
+    public async Task<PreferenciasDto> ObtenerPreferenciasAsync(CancellationToken ct = default)
+        => await db.Usuarios.AsNoTracking()
+               .Where(u => u.Id == usuarioActual.Id)
+               .Select(u => new PreferenciasDto(u.RecibirAlertasEmail))
+               .FirstOrDefaultAsync(ct)
+           ?? throw new NoEncontradoException("Usuario", usuarioActual.Id);
+
+    public async Task ActualizarPreferenciasAsync(ActualizarPreferenciasRequest request, CancellationToken ct = default)
+    {
+        var usuario = await db.Usuarios.FindAsync([usuarioActual.Id], ct)
+            ?? throw new NoEncontradoException("Usuario", usuarioActual.Id);
+        usuario.RecibirAlertasEmail = request.RecibirAlertasEmail;
+        await db.SaveChangesAsync(ct);
+    }
+
     /// <summary>Marca el último acceso y da el rol a los correos de Admin:CorreosIniciales (nunca lo quita).</summary>
     private void RegistrarAcceso(Usuario usuario)
     {

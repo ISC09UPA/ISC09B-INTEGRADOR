@@ -28,8 +28,38 @@ internal sealed class NotificadorFalso : INotificadorTiempoReal
 
 internal sealed class PushFalso : IPushService
 {
+    /// <summary>Push que se habrían enviado, con sus tokens.</summary>
+    public List<(IReadOnlyList<string> Tokens, string Titulo, string Cuerpo)> Envios { get; } = [];
+
     public Task EnviarAsync(IEnumerable<string> expoTokens, string titulo, string cuerpo, CancellationToken ct = default)
-        => Task.CompletedTask;
+    {
+        Envios.Add((expoTokens.ToList(), titulo, cuerpo));
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Cola de alertas que solo apunta los ids publicados.</summary>
+internal sealed class ColaFalsa : IColaAlertas
+{
+    public List<int> Publicadas { get; } = [];
+
+    public Task PublicarAsync(int alertaId, CancellationToken ct = default)
+    {
+        Publicadas.Add(alertaId);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class EmailFalso : IEmailService
+{
+    /// <summary>Correos que se habrían enviado, en orden.</summary>
+    public List<(string Destinatario, string Asunto, string Html, string TextoPlano)> Envios { get; } = [];
+
+    public Task EnviarAsync(string destinatario, string asunto, string html, string textoPlano, CancellationToken ct = default)
+    {
+        Envios.Add((destinatario, asunto, html, textoPlano));
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class ArchivosFalsos : IAlmacenamientoArchivos
@@ -59,6 +89,23 @@ internal sealed class UsuarioFalso(int id) : IUsuarioActual
     public int Id => id;
 }
 
+/// <summary>Identificador que no llama a Azure y devuelve siempre la misma mascota.</summary>
+internal sealed class IdentificadorFalso : IIdentificadorMascotas
+{
+    /// <summary>Última imagen recibida, para comprobar que el servicio le pasa los bytes de la foto.</summary>
+    public byte[]? Imagen { get; private set; }
+    public string? TipoContenido { get; private set; }
+
+    public Task<IdentificacionDto> IdentificarAsync(byte[] imagen, string tipoContenido, CancellationToken ct = default)
+    {
+        Imagen = imagen;
+        TipoContenido = tipoContenido;
+        return Task.FromResult(new IdentificacionDto(
+            true, "Perro", "Labrador Retriever", 0.82, "Grande", "Croquetas, 2 tazas al día", "Casa con jardín",
+            "Tranquilo", ["Cepillar el pelo", "Paseos diarios"], null));
+    }
+}
+
 /// <summary>Base en memoria con un dueño, una Pi conectada y un alimentador.</summary>
 internal sealed class Escenario : IDisposable
 {
@@ -68,6 +115,10 @@ internal sealed class Escenario : IDisposable
     public AppDbContext Db { get; }
     public ArchivosFalsos Archivos { get; } = new();
     public NotificadorFalso Notificador { get; } = new();
+    public PushFalso Push { get; } = new();
+    public EmailFalso Email { get; } = new();
+    public ColaFalsa Cola { get; } = new();
+    public IdentificadorFalso Identificador { get; } = new();
     public Gateway Gateway { get; }
     public Alimentador Alimentador { get; }
 
@@ -105,7 +156,10 @@ internal sealed class Escenario : IDisposable
         return mascota;
     }
 
-    private AlertaService Alertas() => new(Db, null!, new NotificadorFalso(), new PushFalso());
+    public AlertaService Alertas() => new(Db, null!, new NotificadorFalso(), Cola);
+
+    /// <summary>El consumidor de la cola: en producción lo llama ProcesadorAlertasJob.</summary>
+    public DespachadorAlertas Despachador() => new(Db, Push, Email, new NotificacionEmailOpciones(), TimeProvider.System);
 
     public DispositivoService Dispositivo() => new(
         Db, Alertas(), new NotificadorFalso(), Archivos, NullLogger<DispositivoService>.Instance);
@@ -114,6 +168,10 @@ internal sealed class Escenario : IDisposable
 
     public MascotaService Mascotas()
         => new(Db, new AccesoAlimentador(Db, new UsuarioFalso(DuenoId)));
+
+    /// <summary>Identificación de mascotas por foto, con el identificador falso.</summary>
+    public IdentificacionService Identificaciones(int usuarioId = DuenoId)
+        => new(Identificador, Archivos, new UsuarioFalso(usuarioId));
 
     /// <summary>Servicio OTA usado por el dueño; con <paramref name="esAdministrador"/> se le da o quita el rol.</summary>
     public OtaService Ota(bool esAdministrador = true)

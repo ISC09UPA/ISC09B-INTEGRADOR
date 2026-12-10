@@ -26,7 +26,11 @@ public class BlobStorageService(BlobServiceClient cliente) : IAlmacenamientoArch
 
     public async Task SubirAsync(string contenedor, string blobNombre, Stream contenido, CancellationToken ct = default)
     {
-        var blob = cliente.GetBlobContainerClient(contenedor).GetBlobClient(blobNombre);
+        var contenedorCliente = cliente.GetBlobContainerClient(contenedor);
+        // El contenedor se crea solo si falta (identificaciones, ota o fotos-dudosas en una cuenta nueva)
+        await contenedorCliente.CreateIfNotExistsAsync(cancellationToken: ct);
+
+        var blob = contenedorCliente.GetBlobClient(blobNombre);
         var opciones = new BlobUploadOptions
         {
             HttpHeaders = new BlobHttpHeaders { ContentType = "application/octet-stream" }

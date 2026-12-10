@@ -42,4 +42,19 @@ public class AuthController(IAuthService auth) : ControllerBase
         await auth.GuardarPushTokenAsync(request, ct);
         return NoContent();
     }
+
+    /// <summary>Preferencias de notificación del usuario de la sesión (correo de alertas).</summary>
+    [Authorize]
+    [HttpGet("preferencias")]
+    public async Task<ActionResult<PreferenciasDto>> Preferencias(CancellationToken ct)
+        => Ok(await auth.ObtenerPreferenciasAsync(ct));
+
+    /// <summary>Activa o desactiva los correos de alertas; las notificaciones push no dependen de esto.</summary>
+    [Authorize]
+    [HttpPut("preferencias")]
+    public async Task<IActionResult> ActualizarPreferencias(ActualizarPreferenciasRequest request, CancellationToken ct)
+    {
+        await auth.ActualizarPreferenciasAsync(request, ct);
+        return NoContent();
+    }
 }

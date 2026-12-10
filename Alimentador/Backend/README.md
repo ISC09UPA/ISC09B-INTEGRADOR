@@ -20,7 +20,7 @@ Dependencias: `API → Application, Infrastructure`; `Infrastructure → Applica
 
 - .NET SDK 10 (con el targeting pack de ASP.NET Core)
 - PostgreSQL 15+ (`docker compose up -d` levanta uno para desarrollo)
-- Azurite o una cuenta de Azure Storage (solo para fotos dudosas y OTA), con los contenedores `fotos-dudosas` y `ota` ya creados
+- Azurite o una cuenta de Azure Storage (fotos dudosas, OTA e identificaciones); los contenedores `fotos-dudosas`, `ota` e `identificaciones` se crean solos la primera vez que se sube un archivo
 - `dotnet-ef` (`dotnet tool install -g dotnet-ef`)
 
 ## Configuración
@@ -38,6 +38,12 @@ dotnet user-secrets set "BlobStorage:ConnectionString" "<cadena de conexión con
 En Azure App Service se configuran como variables de entorno (`Jwt__Key`, `ConnectionStrings__Postgres`, `Cors__Origenes__0`). Para el Blob, en Azure se usa `BlobStorage__ServiceUri=https://<cuenta>.blob.core.windows.net` con la identidad administrada del App Service (rol *Storage Blob Data Contributor*), sin llaves; las SAS se firman con una llave de delegación de usuario. `BlobStorage__ConnectionString` tiene prioridad si está definida (Azurite). Los scripts de despliegue están en `Embebidos/Azure` (`configurar-api.ps1`, `deploy.ps1`).
 
 `GET /health` solo indica que la API responde (lo usan la Pi y el health check del App Service); `GET /health/db` además prueba la conexión a PostgreSQL. Con `OpenApi__Publica=true` también se publica Scalar en producción.
+
+### Cola de alertas, identificación de mascotas y otros servicios
+
+- **Service Bus** (`ServiceBus:ConnectionString` o `ServiceBus:FullyQualifiedNamespace` + `ServiceBus:Cola`, por omisión `alertas`): `AlertaService` solo publica `{"alertaId":N}` y un `BackgroundService` manda el push y los correos. La columna `Alertas.NotificadaEn` evita notificar dos veces. Sin configuración la alerta se despacha en el mismo proceso, así desarrollo y pruebas funcionan sin el recurso. Con identidad administrada, la del App Service necesita *Azure Service Bus Data Sender* y *Azure Service Bus Data Receiver* sobre la cola.
+- **Azure OpenAI** (`AzureOpenAI:Endpoint`, `AzureOpenAI:ApiKey` opcional y `AzureOpenAI:Deployment`): identificación de mascotas por foto con un modelo de visión (`gpt-4o-mini` sirve). Sin llave se autentica con `DefaultAzureCredential`; la identidad administrada necesita el rol *Cognitive Services OpenAI User* sobre el recurso. Sin endpoint o sin despliegue, `POST /api/identificaciones` responde 503.
+- **Azure Maps** (`AzureMaps:SubscriptionKey` o `AzureMaps:ClientId`): tiendas cercanas.
 
 El primer administrador se define con la lista de correos `Admin:CorreosIniciales` (ver [Administración](#administración)).
 
@@ -97,6 +103,7 @@ Publicar y borrar artefactos OTA es exclusivo de los administradores (`EsAdminis
 | GET | `/api/alimentadores/{id}/alertas?soloNoLeidas` | Alertas; PUT `/api/alertas/{id}/leida` |
 | POST | `/api/alimentadores/{id}/dispensar` | Dispensado manual con `mascotaId` o `tolva` (202; el resultado llega por SignalR) |
 | GET | `/api/alimentadores/{id}/comandos` | Últimos comandos |
+| POST | `/api/identificaciones` | Identificación de la mascota por foto (multipart: `foto` JPEG o PNG, máx. 5 MB). 200 con `IdentificacionDto` (especie, raza, tamaño, alimentación, hábitat, temperamento, cuidados y `fotoUrl`); 400 si falta, no es imagen o pasa de 5 MB; 503 si Azure OpenAI no está configurado |
 | GET | `/api/ota/artefactos` | Versiones de firmware y modelo |
 | POST | `/api/ota/artefactos` | Publicar un artefacto (multipart: `tipo` = `firmware` \| `modelo`, `version`, `archivo`, máx. 32 MB). Sube al contenedor `ota` y calcula SHA-256 y tamaño. 201; 409 si la versión ya existe para ese tipo. Solo administradores |
 | DELETE | `/api/ota/artefactos/{id}` | Borrar un artefacto (y su blob) que ningún comando haya usado; 409 si ya se usó. Solo administradores |

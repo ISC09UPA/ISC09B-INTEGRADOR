@@ -14,4 +14,9 @@ public class Alerta : EntidadBase
     /// <summary>Hora real en que ocurrió; puede ser anterior a CreadoEn si llegó atrasada.</summary>
     public DateTimeOffset OcurridaEn { get; set; }
     public bool Leida { get; set; }
+    /// <summary>
+    /// Cuándo se mandaron el push y los correos. Null mientras la alerta espera en la cola; sirve para
+    /// que un mensaje repetido (Service Bus entrega al menos una vez) no vuelva a notificar.
+    /// </summary>
+    public DateTimeOffset? NotificadaEn { get; set; }
 }

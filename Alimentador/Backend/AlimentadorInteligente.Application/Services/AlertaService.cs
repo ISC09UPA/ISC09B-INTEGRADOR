@@ -4,13 +4,12 @@ using AlimentadorInteligente.Application.Exceptions;
 using AlimentadorInteligente.Application.Interfaces;
 using AlimentadorInteligente.Domain.Entities;
 using AlimentadorInteligente.Domain.Enums;
-using AlimentadorInteligente.Domain.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace AlimentadorInteligente.Application.Services;
 
 public class AlertaService(
-    IAppDbContext db, IAccesoAlimentador acceso, INotificadorTiempoReal notificador, IPushService push) : IAlertaService
+    IAppDbContext db, IAccesoAlimentador acceso, INotificadorTiempoReal notificador, IColaAlertas cola) : IAlertaService
 {
     public async Task<IReadOnlyList<AlertaDto>> ListarAsync(int alimentadorId, bool soloNoLeidas, CancellationToken ct = default)
     {
@@ -45,30 +44,7 @@ public class AlertaService(
 
         await notificador.AlertaCreadaAsync(alimentadorId, alerta.ADto(), ct);
 
-        var tokens = await db.MiembrosAlimentador.AsNoTracking()
-            .Where(m => m.AlimentadorId == alimentadorId && m.Usuario.ExpoPushToken != null)
-            .Select(m => m.Usuario.ExpoPushToken!)
-            .ToListAsync(ct);
-
-        // Las alertas que llegan atrasadas se marcan con la hora en que ocurrieron (sección 8.3)
-        var cuerpo = mensaje;
-        if (DateTimeOffset.UtcNow - ocurridaEn > TimeSpan.FromMinutes(5))
-        {
-            var zona = await db.Alimentadores.Where(a => a.Id == alimentadorId).Select(a => a.ZonaHoraria).FirstAsync(ct);
-            cuerpo = $"{mensaje} (ocurrió a las {CalendarioLocal.Hora(ocurridaEn, zona)})";
-        }
-        await push.EnviarAsync(tokens, TituloDe(tipo), cuerpo, ct);
+        // El push y el correo salen de la cola: la petición no espera a Expo ni al servicio de correo
+        await cola.PublicarAsync(alerta.Id, ct);
     }
-
-    private static string TituloDe(TipoAlerta tipo) => tipo switch
-    {
-        TipoAlerta.NoHaComido => "Tu mascota no ha comido",
-        TipoAlerta.BajaApetito => "Baja de apetito",
-        TipoAlerta.Atasco => "Dispensador atascado",
-        TipoAlerta.TolvaBaja => "Queda poco alimento",
-        TipoAlerta.AlimentadorSinConexion => "Alimentador sin conexión",
-        TipoAlerta.GatewaySinConexion => "Raspberry Pi sin conexión",
-        TipoAlerta.ConexionRestablecida => "Conexión restablecida",
-        _ => "Alimentador"
-    };
 }

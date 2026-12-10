@@ -15,6 +15,9 @@ public static class Constantes
 
     public const string ContenedorFotos = "fotos-dudosas";
     public const string ContenedorOta = "ota";
+    public const string ContenedorIdentificaciones = "identificaciones";
+    /// <summary>Tamaño máximo de la foto que se manda a Azure OpenAI (el contrato pide 5 MB).</summary>
+    public const long MaxTamanoFotoIdentificacion = 5L * 1024 * 1024;
     /// <summary>Tamaño máximo de un firmware o modelo publicado (la flash del ESP32-S3 es de 8 a 16 MB).</summary>
     public const long MaxTamanoArtefactoOta = 32L * 1024 * 1024;
 

@@ -15,3 +15,7 @@ public class NoAutorizadoException(string mensaje = "Credenciales inválidas.")
 public class ConflictoException(string mensaje) : AppException(mensaje);
 
 public class ReglaNegocioException(string mensaje) : AppException(mensaje);
+
+/// <summary>Un servicio externo no está configurado o no respondió (se traduce a 503).</summary>
+public class ServicioNoDisponibleException(string mensaje = "El servicio no está disponible en este momento.")
+    : AppException(mensaje);

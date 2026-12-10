@@ -8,3 +8,6 @@ public record AuthResponse(
 public record PushTokenRequest(string ExpoPushToken);
 /// <summary>Datos del usuario de la sesión; el panel web lo usa para saber si mostrar la administración.</summary>
 public record YoDto(int Id, string Nombre, string Email, bool EsAdministrador);
+/// <summary>Preferencias de notificación del usuario de la sesión.</summary>
+public record PreferenciasDto(bool RecibirAlertasEmail);
+public record ActualizarPreferenciasRequest(bool RecibirAlertasEmail);
